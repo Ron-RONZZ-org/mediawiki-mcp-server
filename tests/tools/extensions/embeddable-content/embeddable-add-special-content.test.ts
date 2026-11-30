@@ -28,6 +28,30 @@ function contextWith(result: unknown = CREATED, request?: (p: unknown) => unknow
 }
 
 describe('embeddable-add-special-content', () => {
+	it('forwards comma/semicolon-separated authors and sources', async () => {
+		const { ctx, submit } = contextWith();
+
+		const result = await embeddableAddSpecialContent.handle(
+			toolArgs(embeddableAddSpecialContent, {
+				kind: 'quotation',
+				label: 'Joint work',
+				content: 'Hello.',
+				attributedTo: 'Q94, Q95',
+				source: 'Q96; Q97',
+			}),
+			ctx,
+		);
+
+		// Multi-value provenance is the wiki contract (one statement per id);
+		// the tool must not reject it at the schema boundary.
+		expect(submit.mock.calls[0][1]).toMatchObject({
+			action: 'addspecialcontent',
+			attributedTo: 'Q94, Q95',
+			source: 'Q96; Q97',
+		});
+		expect(assertStructuredData(result)).toMatchObject({ entityId: 'Q777' });
+	});
+
 	it('forwards the raw fields to the wiki action=addspecialcontent module', async () => {
 		const { ctx, submit } = contextWith();
 
