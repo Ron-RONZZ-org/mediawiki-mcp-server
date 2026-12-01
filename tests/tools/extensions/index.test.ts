@@ -21,6 +21,7 @@ describe('extensionPacks', () => {
 			'embeddable',
 			'law',
 			'citation',
+			'animation',
 		]);
 	});
 

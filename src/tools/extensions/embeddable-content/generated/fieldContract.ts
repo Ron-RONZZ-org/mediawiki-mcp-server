@@ -151,3 +151,30 @@ export const SEMANTIC_ENTITY_FIELD_NAMES = [
 	'instanceOf',
 ] as const;
 export type SemanticEntityField = (typeof SEMANTIC_ENTITY_FIELD_NAMES)[number];
+
+export const ANIMATION_FIELD_NAMES = [
+	'page',
+	'content',
+	'description',
+	'attributedTo',
+	'author',
+	'source',
+	'sourceUrl',
+	'year',
+	'license',
+	'licenseInfo',
+	'topic',
+] as const;
+export type AnimationField = (typeof ANIMATION_FIELD_NAMES)[number];
+
+export const ANIMATION_CLEARABLE_FIELDS = [
+	'attributedTo',
+	'author',
+	'source',
+	'sourceUrl',
+	'year',
+	'license',
+	'licenseInfo',
+	'topic',
+] as const;
+export type AnimationClearableField = (typeof ANIMATION_CLEARABLE_FIELDS)[number];

@@ -221,6 +221,8 @@ describe('WRITE_TOOL_NAMES', () => {
 	it('holds exactly the tools that write to a wiki', () => {
 		expect([...WRITE_TOOL_NAMES].sort()).toEqual(
 			[
+				'animation-create',
+				'animation-update',
 				'create-page',
 				'delete-page',
 				'embeddable-add-citation-source',
