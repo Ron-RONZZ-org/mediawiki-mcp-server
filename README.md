@@ -138,6 +138,15 @@ The Add\* forms of the EmbeddableContent extension expose typed entity creation 
 | `embeddable-dataset-status` | Read a queued `datasetApply` run by `run_id` (`action=datasetstatus`): status, page revision, item IDs, row counts, warnings, validation report. |
 | `embeddable-dataset-query` | Read rows from the curated dataset store (`action=datasetquery`), filtered by `dataset_id`, `table_id`, `panel_key`, `column_key` and a full-text term, with pagination and `json`/`csv` output. The wiki enforces the access tier. |
 
+**[Animations](https://www.mediawiki.org/wiki/Extension:Animations) (with EmbeddableContent)**
+
+The animation page is content (a complete HTML document in the `Animation:` namespace, served into a sandboxed iframe); the semantic item and its authorship facts live in EmbeddableContent. These tools create/update both in one call through the wiki's `action=addanimation` module, so the page, the sitelinked item (label `<leaf> (Animation)`, `instance of animation`) and the facts cannot drift. Gated on the EmbeddableContent extension.
+
+| Name | Description |
+|---|---|
+| `animation-create` | Create an Animation: page and its semantic item. `page` + `content` are required (a complete HTML document, or an SVG wrapped into the minimal HTML shell); the optional facts are `attributedTo`, `author` (free text), `source`, `sourceUrl`, `year`, `license`, `licenseInfo` and `topic`. Returns `missingAuthorship` when the item still lacks an author or a licence (the page then shows a Fix banner). Requires the `edit` right. |
+| `animation-update` | Update an existing Animation: page's content (optional) and/or facts; provided facts replace their statements and `clear` removes a fact field (never both). Creates the item first when the page has none. Requires the `edit` right. |
+
 **[WikibaseCitation](https://www.mediawiki.org/wiki/Extension:WikibaseCitation) (custom extension)**
 
 | Name | Description |

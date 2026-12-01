@@ -7,6 +7,7 @@ import { wikibasePack } from './wikibase/index.ts';
 import { embeddableContentPack } from './embeddable-content/index.ts';
 import { lawPack } from './law/index.ts';
 import { wikibaseCitationPack } from './wikibase-citation/index.ts';
+import { animationsPack } from './animations/index.ts';
 
 export type { ExtensionPack } from './types.ts';
 import type { WikiInspection } from '../../wikis/wikiProbe.ts';
@@ -103,6 +104,7 @@ export const extensionPacks: readonly ExtensionPack[] = [
 	embeddableContentPack,
 	lawPack,
 	wikibaseCitationPack,
+	animationsPack,
 ];
 
 assertWikiGatesNameOwnTools(extensionPacks);

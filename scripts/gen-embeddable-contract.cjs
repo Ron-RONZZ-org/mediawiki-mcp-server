@@ -105,6 +105,12 @@ function fieldTable(prefix, flow) {
 const special = fieldTable('SPECIAL_CONTENT', 'special-content');
 const source = fieldTable('SOURCE', 'citation-source');
 const semantic = fieldTable('SEMANTIC_ENTITY', 'semantic-entity');
+const animation = fieldTable('ANIMATION', 'animation');
+const animationFlow = contract.flows.animation;
+if (!animationFlow?.clearableFields) {
+	throw new Error('contract flow "animation" carries no clearableFields');
+}
+const animationClearable = tsArray(animationFlow.clearableFields);
 
 const output = `// AUTO-GENERATED — do not edit by hand.
 //
@@ -134,6 +140,11 @@ export const SEMANTIC_ENTITY_KINDS = ${tsArray(Object.keys(group('semantic-entit
 export type SemanticEntityKind = (typeof SEMANTIC_ENTITY_KINDS)[number];
 
 ${semantic}
+
+${animation}
+
+export const ANIMATION_CLEARABLE_FIELDS = ${animationClearable} as const;
+export type AnimationClearableField = (typeof ANIMATION_CLEARABLE_FIELDS)[number];
 `;
 
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
