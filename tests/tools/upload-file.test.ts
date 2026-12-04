@@ -187,6 +187,41 @@ describe('upload-file', () => {
 		);
 	});
 
+	it('forwards a comma-separated authorEntity list to imagefacts', async () => {
+		const mock = wikiWithoutFile();
+		const submitUpload = vi.fn().mockResolvedValue({
+			result: 'Success',
+			filename: 'Cat.jpg',
+			imageinfo: { descriptionurl: 'https://test.wiki/wiki/File:Cat.jpg' },
+		});
+		const submit = vi.fn().mockResolvedValue({ imagefacts: { itemId: 'Q999' } });
+		const ctx = contextOn(mock, {
+			edit: { ...baseEdit, submitUpload, submit },
+			uploadDirs: uploadDirsResolving('/var/lib/uploads/cat.jpg'),
+		});
+
+		await uploadFile.handle(
+			{
+				filepath: '/home/user/uploads/cat.jpg',
+				title: 'File:Cat.jpg',
+				text: 'A cat.',
+				license: 'Q320',
+				authorEntity: 'Q147, Q4568',
+			},
+			ctx,
+		);
+
+		expect(submit).toHaveBeenCalledWith(
+			mock,
+			expect.objectContaining({
+				action: 'imagefacts',
+				filename: 'File:Cat.jpg',
+				license: 'Q320',
+				authorEntity: 'Q147, Q4568',
+			}),
+		);
+	});
+
 	it('does not call imagefacts when no facts are supplied', async () => {
 		const mock = wikiWithoutFile();
 		const submitUpload = vi.fn().mockResolvedValue({ result: 'Success' });
