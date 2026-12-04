@@ -32,10 +32,9 @@ export const imageFactsSchema = {
 		.describe('Image author, free text (the image author statement).'),
 	authorEntity: z
 		.string()
-		.regex(/^Q[1-9]\d*$/)
 		.optional()
 		.describe(
-			'Author as an item ID (Q<n>) — written as the `attributed to` statement, the same entity-author model as the AddSource authors field. When omitted and a sourceEntity is given, the source item’s authors are inherited.',
+			'Comma/semicolon-separated item IDs (Q<n>) of the authors — written as one `attributed to` statement per id, the same entity-author model as the AddSource authors field. When omitted and a sourceEntity is given, the source item’s authors are inherited.',
 		),
 	licenseInfo: z
 		.string()
