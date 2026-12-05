@@ -63,6 +63,11 @@ export function writingWiki(
 					},
 				};
 			}
+			// mwn sends every non-`query`/`parse` action as a POST; a Wikibase
+			// read (the sitelinked-item lookup a write reports) is not a write.
+			if (sent.get('action') === 'wbgetentities') {
+				return { data: wiki.read ?? {} };
+			}
 			writes.push(sent);
 		} else {
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the one other body mwn sends is a multipart upload

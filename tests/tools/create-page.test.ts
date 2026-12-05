@@ -3,6 +3,8 @@ import { createPage } from '../../src/tools/create-page.ts';
 import { dispatch } from '../../src/runtime/dispatcher.ts';
 import { assertStructuredError, assertStructuredSuccess } from '../helpers/structuredResult.ts';
 import { contextWritingTo, writingWiki, type WritingWiki } from '../helpers/writingWiki.ts';
+import { contextOn } from '../helpers/fakeContext.ts';
+import { EditServiceImpl } from '../../src/services/editService.ts';
 
 const CREATED = {
 	edit: {
@@ -166,6 +168,48 @@ describe('create-page', () => {
 			);
 
 			expect(assertStructuredSuccess(result)).toContain('Bot marked: false');
+		});
+
+		describe('sitelinked item', () => {
+			it('reports the Q-id of the page item', async () => {
+				const wiki = writingWiki(CREATED, { read: { entities: { Q4605: { id: 'Q4605' } } } });
+
+				const result = await createPage.handle(
+					{ source: 'Hello', title: 'New Page' },
+					contextWritingTo(wiki),
+				);
+
+				const payload = result.structuredContent as { wikibaseItem?: string | null };
+				expect(payload.wikibaseItem).toBe('Q4605');
+			});
+
+			it('reports null when the page has no item', async () => {
+				const wiki = fakeWiki();
+
+				const result = await createPage.handle(
+					{ source: 'Hello', title: 'New Page' },
+					contextWritingTo(wiki),
+				);
+
+				const payload = result.structuredContent as { wikibaseItem?: string | null };
+				expect(payload.wikibaseItem).toBeNull();
+			});
+
+			it('omits the field when the wiki is not a Wikibase repository', async () => {
+				const wiki = fakeWiki();
+				const ctx = contextOn(wiki.mwn, {
+					edit: new EditServiceImpl(null),
+					wikiProbe: {
+						inspect: async () => ({ reachable: true, extensions: new Set(['Other']) }),
+						invalidate: () => {},
+					},
+				});
+
+				const result = await createPage.handle({ source: 'Hello', title: 'New Page' }, ctx);
+
+				const payload = result.structuredContent as Record<string, unknown>;
+				expect(payload).not.toHaveProperty('wikibaseItem');
+			});
 		});
 	});
 });
