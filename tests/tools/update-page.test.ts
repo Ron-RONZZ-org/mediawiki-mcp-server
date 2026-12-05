@@ -469,6 +469,15 @@ describe('update-page', () => {
 			expect(rightsChecked()).toBe(false);
 		});
 
+		it('reports a null wikibaseItem when the page has no item', async () => {
+			const { ctx } = fakeEdit();
+
+			const result = await updatePage.handle({ title: 'My Page', source: 'content' }, ctx);
+
+			const payload = result.structuredContent as { wikibaseItem?: string | null };
+			expect(payload.wikibaseItem).toBeNull();
+		});
+
 		it('composes with section and mode paths', async () => {
 			const { edits, ctx } = fakeEdit();
 

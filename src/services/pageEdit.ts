@@ -2,6 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Mwn } from 'mwn';
 import type { ToolContext } from '../runtime/context.ts';
 import { buildPageUrl } from '../wikis/utils.ts';
+import { sitelinkedItemForPage } from './pageItem.ts';
 
 /** The page a write lands on, or one of its sections as numbered at `latestId`. */
 export interface EditTarget {
@@ -37,6 +38,10 @@ export async function submitPageEdit(
 		);
 	}
 	const resolvedTitle = edit.title ?? title;
+	// A page-save hook may create (or have created) the page's Wikibase item;
+	// report it so a caller credits the item without searching for it. Omitted
+	// on a wiki that is not a Wikibase repository; `null` when there is none.
+	const wikibaseItem = await sitelinkedItemForPage(ctx, mwn, resolvedTitle);
 	return ctx.format.ok({
 		pageId: edit.pageid,
 		title: resolvedTitle,
@@ -45,5 +50,6 @@ export async function submitPageEdit(
 		contentModel: edit.contentmodel,
 		...(bot === true ? { botMarked: await ctx.edit.botRight(mwn) } : {}),
 		url: await buildPageUrl(ctx, resolvedTitle),
+		...(wikibaseItem !== undefined ? { wikibaseItem } : {}),
 	});
 }

@@ -44,14 +44,14 @@ Every tool that operates on a wiki accepts an optional `wiki` argument naming th
 
 | Name | Description | Permissions |
 |---|---|---|
-| `create-page` 🔐 | Create a new wiki page. | `Create, edit, and move pages` |
+| `create-page` 🔐 | Create a new wiki page. On a Wikibase repository the result also reports `wikibaseItem` (the page's sitelinked Q-id, or null). | `Create, edit, and move pages` |
 | `delete-page` 🔐 | Delete a wiki page. | `Delete pages, revisions, and log entries` |
 | `move-page` 🔐 | Move (rename) a wiki page. | `Create, edit, and move pages` |
 | `protect-page` 🔐 | Protect or unprotect a wiki page. | `Protect and unprotect pages` |
 | `undelete-page` 🔐 | Undelete a wiki page. | `Delete pages, revisions, and log entries` |
 | `update-file` 🔐 | Upload a new revision (or update only the semantic image facts with `factsOnly`) and replace/clear facts. | `Upload, replace, and move files` |
 | `update-file-from-url` 🔐 | Upload a new revision of an existing file from a URL, optionally replacing/clearing its semantic image facts. | `Upload, replace, and move files` |
-| `update-page` 🔐 | Update an existing wiki page: overwrite it, add to it, or rewrite one passage with `find-replace`. Section replaces are refused when the source would drop the heading or duplicate a sibling heading. | `Edit existing pages` |
+| `update-page` 🔐 | Update an existing wiki page: overwrite it, add to it, or rewrite one passage with `find-replace`. Section replaces are refused when the source would drop the heading or duplicate a sibling heading. On a Wikibase repository the result also reports `wikibaseItem` (the page's sitelinked Q-id, or null). | `Edit existing pages` |
 | `upload-file` 🔐 | Upload a file to the wiki from local disk, optionally with semantic image facts (license/author/source). | `Upload new files` |
 | `upload-file-from-url` 🔐 | Upload a file to the wiki from a URL, optionally with semantic image facts (license/author/source). | `Upload, replace, and move files` |
 
