@@ -111,6 +111,7 @@ export type SourceField = (typeof SOURCE_FIELD_NAMES)[number];
 
 export const SEMANTIC_ENTITY_KINDS = [
 	'person',
+	'agent',
 	'software',
 	'collective',
 	'fictional-character',
@@ -135,6 +136,7 @@ export const SEMANTIC_ENTITY_FIELD_NAMES = [
 	'officialWebsite',
 	'affiliatedWith',
 	'label',
+	'alias',
 	'developer',
 	'license',
 	'programmingLanguage',
@@ -146,7 +148,6 @@ export const SEMANTIC_ENTITY_FIELD_NAMES = [
 	'collectiveClass',
 	'parentOrganization',
 	'members',
-	'alias',
 	'presentInWork',
 	'instanceOf',
 ] as const;

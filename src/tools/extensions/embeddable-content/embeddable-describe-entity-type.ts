@@ -159,7 +159,7 @@ const inputSchema = {
 		.enum(['special-content', 'citation-source', 'semantic-entity', 'image-facts'])
 		.optional()
 		.describe(
-			'Narrow the report to one family: the special-content Add* forms (quotation, math, code-snippet), the citation-source AddSource classes, the semantic-entity Add* forms (person, software, collective, fictional-character, other), or the image-facts vocabulary (image class/property ids + the preseeded license label => Q-id map). Omitted, all are returned.',
+			'Narrow the report to one family: the special-content Add* forms (quotation, math, code-snippet), the citation-source AddSource classes, the semantic-entity Add* forms (person, agent, software, collective, fictional-character, other), or the image-facts vocabulary (image class/property ids + the preseeded license label => Q-id map). Omitted, all are returned.',
 		),
 } as const;
 
@@ -283,6 +283,12 @@ const SEMANTIC_EXAMPLES: Record<string, Record<string, string>> = {
 		givenName: 'Ada',
 		familyName: 'Lovelace',
 		orcid: '0000-0000-0000-0000',
+	},
+	agent: {
+		kind: 'agent',
+		label: 'Example AI model',
+		developer: 'Q42',
+		officialWebsite: 'https://example.org/agent',
 	},
 	software: { kind: 'software', label: 'Example FOSS Project', license: 'Q302' },
 	collective: {
