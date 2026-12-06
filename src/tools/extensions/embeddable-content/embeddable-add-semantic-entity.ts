@@ -29,7 +29,7 @@ const FIELD_VALIDATORS = {
 		.max(250)
 		.optional()
 		.describe(
-			'The item label. Required for software, collective and other when creating; for person and fictional-character the label is built from givenName/familyName instead. On update it replaces the label.',
+			'The item label. Required for software, collective, agent and other when creating; for person and fictional-character the label is built from givenName/familyName instead. On update it replaces the label.',
 		),
 	description: z
 		.string()
@@ -82,7 +82,7 @@ const FIELD_VALIDATORS = {
 	officialWebsite: z
 		.string()
 		.optional()
-		.describe('The official website as an http(s) URL (person, software, collective).'),
+		.describe('The official website as an http(s) URL (person, software, collective, agent).'),
 	affiliatedWith: z
 		.string()
 		.optional()
@@ -141,7 +141,7 @@ const FIELD_VALIDATORS = {
 		.string()
 		.optional()
 		.describe(
-			'Comma/semicolon-separated alternative names (fictional-character), written as item aliases. A blank field keeps the stored aliases on update.',
+			'Comma/semicolon-separated alternative names (fictional-character, agent), written as item aliases. A blank field keeps the stored aliases on update.',
 		),
 	members: z
 		.string()
@@ -168,7 +168,7 @@ const inputSchema = {
 	kind: z
 		.enum(SEMANTIC_ENTITY_KINDS)
 		.describe(
-			'The kind of semantic entity: person, software (a free/open-source software item), collective (an organization or group), fictional-character, or other (any class — the catch-all that takes instanceOf).',
+			'The kind of semantic entity: person, agent (an AI model, chatbot or other non-human, non-fictional agentic personality), software (a free/open-source software item), collective (an organization or group), fictional-character, or other (any class — the catch-all that takes instanceOf).',
 		),
 	...FIELD_VALIDATORS,
 	memberNames: z
@@ -228,7 +228,7 @@ const inputSchema = {
 export const embeddableAddSemanticEntity: Tool<typeof inputSchema> = {
 	name: 'embeddable-add-semantic-entity',
 	description:
-		"Creates or updates a person, software (FOSS), collective, fictional-character or other-class item on a wiki with the EmbeddableContent extension, mirroring the Special:AddPerson / AddSoftware / AddCollective / AddFictionalCharacter forms, and returns the item ID and latest revision. Requires the edit right.\n\nThe item is created by the wiki's own semantic-entity service (action=addsemanticentity): each kind carries its form's fields as statements — person given/family name as the label plus birth/death dates and places, ORCID/VIAF/ISNI/Wikidata/OpenAlex author IDs and official website; software label plus developer/license/operating-system/user-interface/has-use item IDs, programming language, website/repository/documentation URLs; collective label plus the collectiveClass (default organization), parent organization, group-of-humans members and official website (a group-of-humans label may be omitted and is auto-generated from the members, with et al. on overflow); fictional-character given/family name as the label \"{given} {family} (fictional character)\" with present-in-work items and an auto-generated description; kind=other is the catch-all with instanceOf. The classic Person:/Collective:/FOSS: page + sitelink are created like the forms. Portraits and logos (image uploads) are not written by this tool, and kind=other takes no raw statements — use wikibase-edit-entity for raw statement JSON. A create that matches an existing item (the same authority id or URL, or a highly similar class-filtered label) is refused by the wiki's duplication guard, which returns the existing item instead of creating — update that item instead, or set confirmDuplicate to force the create. A create whose label exactly matches an item whose sitelink points at another page returns a collision instead: choose collisionAction=reuse|delete|duplicate. When the wiki's response is lost and no item comes back, the tool checks whether an item with the expected label exists and reports the outcome before you retry.\n\nGroup-of-humans members: pass memberNames without memberDecisions to get the batch resolution (memberConfirmationRequired=1, nothing written), then call again with memberDecisions (and optional memberDetails) to create/reuse/update the Persons and the group in one write. The final members can also be supplied directly as members Q-ids. A group with members is expanded to those Persons when used as a Source author.\n\nResolve entity IDs with wikibase-search-entities first; a programming language accepts a label and is resolved. Set qid to update an existing item instead: statements on the fields you provide are replaced, blank fields keep the existing statements, and the class is never changed. For the field tables, property IDs and examples, call embeddable-describe-entity-type first.",
+		"Creates or updates a person, agent, software (FOSS), collective, fictional-character or other-class item on a wiki with the EmbeddableContent extension, mirroring the Special:AddPerson / AddSoftware / AddCollective / AddFictionalCharacter forms, and returns the item ID and latest revision. Requires the edit right.\n\nThe item is created by the wiki's own semantic-entity service (action=addsemanticentity): each kind carries its form's fields as statements — person given/family name as the label plus birth/death dates and places, ORCID/VIAF/ISNI/Wikidata/OpenAlex author IDs and official website; agent label plus description, aliases, developer/website and Wikidata ID (the fixed `agent` class and Agent: page); software label plus developer/license/operating-system/user-interface/has-use item IDs, programming language, website/repository/documentation URLs; collective label plus the collectiveClass (default organization), parent organization, group-of-humans members and official website (a group-of-humans label may be omitted and is auto-generated from the members, with et al. on overflow); fictional-character given/family name as the label \"{given} {family} (fictional character)\" with present-in-work items and an auto-generated description; kind=other is the catch-all with instanceOf. The classic Person:/Agent:/Collective:/FOSS: page + sitelink are created like the forms. Portraits and logos (image uploads) are not written by this tool, and kind=other takes no raw statements — use wikibase-edit-entity for raw statement JSON. A create that matches an existing item (the same authority id or URL, or a highly similar class-filtered label) is refused by the wiki's duplication guard, which returns the existing item instead of creating — update that item instead, or set confirmDuplicate to force the create. A create whose label exactly matches an item whose sitelink points at another page returns a collision instead: choose collisionAction=reuse|delete|duplicate. When the wiki's response is lost and no item comes back, the tool checks whether an item with the expected label exists and reports the outcome before you retry.\n\nGroup-of-humans members: pass memberNames without memberDecisions to get the batch resolution (memberConfirmationRequired=1, nothing written), then call again with memberDecisions (and optional memberDetails) to create/reuse/update the Persons and the group in one write. The final members can also be supplied directly as members Q-ids. A group with members is expanded to those Persons when used as a Source author.\n\nResolve entity IDs with wikibase-search-entities first; a programming language accepts a label and is resolved. Set qid to update an existing item instead: statements on the fields you provide are replaced, blank fields keep the existing statements, and the class is never changed. For the field tables, property IDs and examples, call embeddable-describe-entity-type first.",
 	inputSchema,
 	annotations: {
 		title: 'Add semantic entity',
