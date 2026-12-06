@@ -13,6 +13,7 @@ export interface Snak {
 }
 
 export interface Statement {
+	id?: string;
 	mainsnak: Snak;
 	rank?: string;
 	qualifiers?: Record<string, Snak[]>;
@@ -79,6 +80,7 @@ export function renderClaims(
 	claims: Claims,
 	labelFor: LabelLookup,
 	maxValuesPerProperty: number,
+	includeStatementIds = false,
 ): RenderedClaims {
 	const lines: string[] = [];
 	const hidden: HiddenValues[] = [];
@@ -86,7 +88,9 @@ export function renderClaims(
 	for (const propertyId of Object.keys(claims)) {
 		const statements = claims[propertyId];
 		const shown = shownStatements(statements, maxValuesPerProperty);
-		lines.push(renderPropertyGroup(propertyId, shown, statements.length, labelFor));
+		lines.push(
+			renderPropertyGroup(propertyId, shown, statements.length, labelFor, includeStatementIds),
+		);
 		shownValues += shown.length;
 		if (shown.length < statements.length) {
 			hidden.push({ propertyId, shown: shown.length, total: statements.length });
@@ -112,17 +116,30 @@ function renderPropertyGroup(
 	shown: Statement[],
 	total: number,
 	labelFor: LabelLookup,
+	includeStatementIds: boolean,
 ): string {
-	const values = shown.map((statement) => renderStatement(statement, labelFor)).join('; ');
+	const values = shown
+		.map((statement) => renderStatement(statement, labelFor, includeStatementIds))
+		.join('; ');
 	const hidden = total - shown.length;
 	const overflow = hidden > 0 ? ` … +${hidden} more value${hidden === 1 ? '' : 's'}` : '';
 	return `${withLabel(propertyId, labelFor(propertyId))}: ${values}${overflow}`;
 }
 
-function renderStatement(statement: Statement, labelFor: LabelLookup): string {
+function renderStatement(
+	statement: Statement,
+	labelFor: LabelLookup,
+	includeStatementId = false,
+): string {
 	const value = formatSnak(statement.mainsnak, labelFor);
 	const notes = statementNotes(statement);
-	return notes.length > 0 ? `${value} [${notes.join(', ')}]` : value;
+	const rendered = notes.length > 0 ? `${value} [${notes.join(', ')}]` : value;
+	// The statement ID rides after the rendered value so a caller can name the
+	// exact claim with wikibase-remove-statement. Off by default: it costs
+	// tokens on every line and most reads do not need it.
+	return includeStatementId && statement.id !== undefined
+		? `${rendered} {${statement.id}}`
+		: rendered;
 }
 
 // Qualifiers and references are summarised by count only. Rendering them turns a

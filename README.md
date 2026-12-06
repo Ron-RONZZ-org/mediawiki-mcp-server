@@ -116,10 +116,11 @@ Each pack's tools register only on wikis where its extension is installed.
 | Name | Description |
 |---|---|
 | `wikibase-search-entities` | Find items and properties by label or alias (prefix, or substring via `mode=contains`). |
-| `wikibase-get-entity` | Read one entity's terms and statements, with referenced IDs resolved to labels. |
+| `wikibase-get-entity` | Read one entity's terms and statements, with referenced IDs resolved to labels; `statementIds=true` appends each claim GUID for an exact removal. |
 | `wikibase-query` | Run a SPARQL query against the wiki's query service. Offered only for a repository whose siteinfo publishes one. |
 | `wikibase-edit-entity` | Create or change an entity from Wikibase entity JSON. A lost response is verified against the wiki before you retry. Requires the `edit` right. |
 | `wikibase-add-statement` | Add one statement with an item, string, external-id or url value. A lost response is verified against the wiki before you retry. Requires the `edit` right. |
+| `wikibase-remove-statement` | Remove statements by exact ID, or by property plus value (`all=true` for a whole property). A lost response is verified against the wiki before you retry. Requires the `edit` right. |
 | `wikibase-setsitelink` | Link a wiki page to an item (page ↔ item sitelink). A lost response is verified against the wiki before you retry. Requires the `edit` right. |
 
 **[EmbeddableContent](https://www.mediawiki.org/wiki/Extension:EmbeddableContent) (custom extension)**

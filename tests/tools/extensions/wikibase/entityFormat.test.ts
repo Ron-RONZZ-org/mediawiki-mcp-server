@@ -651,6 +651,34 @@ describe('renderClaims', () => {
 		]);
 	});
 
+	it('appends each statement ID when asked, leaving statements without one unmarked', () => {
+		const withIds: Claims = {
+			P31: [
+				{
+					id: 'Q42$31',
+					mainsnak: claims.P31[0].mainsnak,
+				},
+				{
+					mainsnak: claims.P31[0].mainsnak,
+				},
+			],
+		};
+
+		const { lines } = renderClaims(withIds, labelFor, MAX_VALUES_PER_PROPERTY, true);
+
+		expect(lines).toEqual(['P31 (instance of): Q5 (human) {Q42$31}; Q5 (human)']);
+	});
+
+	it('omits statement IDs by default', () => {
+		const withIds: Claims = {
+			P31: [{ id: 'Q42$31', mainsnak: claims.P31[0].mainsnak }],
+		};
+
+		const { lines } = renderClaims(withIds, labelFor, MAX_VALUES_PER_PROPERTY);
+
+		expect(lines).toEqual(['P31 (instance of): Q5 (human)']);
+	});
+
 	it('appends a terse qualifier and reference count when the statement has them', () => {
 		const withExtras: Claims = {
 			P31: [

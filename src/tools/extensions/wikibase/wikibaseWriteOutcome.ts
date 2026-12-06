@@ -364,3 +364,45 @@ function termHolds(
 	}
 	return entity.descriptions?.[language]?.value === value;
 }
+
+/**
+ * The result for a remove-statements write whose response was lost: re-read
+ * the entity's claims and report whether the named claims are gone. All-gone
+ * mirrors the success payload; any survivor is named so the caller can retry
+ * only those. When the read answers nothing usable, the caller is warned that
+ * the removal may or may not have landed.
+ */
+export async function lostRemoveStatementResult(
+	ctx: ToolContext,
+	options: { entity: string; statementIds: string[] },
+): Promise<CallToolResult> {
+	const entity = await readEntity(ctx, options.entity, 'info|claims');
+	if (entity === undefined) {
+		return ctx.format.error(
+			'upstream_failure',
+			`The wiki's response to the remove-statements request carried no result and no error code, so the statements may or may not have been removed. Read ${options.entity} with wikibase-get-entity before retrying.`,
+		);
+	}
+
+	const remaining = new Set<string>();
+	for (const claims of Object.values(entity.claims ?? {})) {
+		for (const claim of claims) {
+			if (claim.id !== undefined) {
+				remaining.add(claim.id);
+			}
+		}
+	}
+	const stillPresent = options.statementIds.filter((id) => remaining.has(id));
+	if (stillPresent.length === 0) {
+		return ctx.format.ok({
+			entityId: options.entity,
+			removedStatementIds: options.statementIds,
+			...(typeof entity.lastrevid === 'number' ? { latestRevisionId: entity.lastrevid } : {}),
+		});
+	}
+
+	return ctx.format.error(
+		'upstream_failure',
+		`The wiki's response to the remove-statements request carried no result and no error code, and ${options.entity} still holds ${stillPresent.join(', ')} — those removals did not land, so retrying them is safe.`,
+	);
+}

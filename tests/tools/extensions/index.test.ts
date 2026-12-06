@@ -30,7 +30,7 @@ describe('extensionPacks', () => {
 		expect(wikibase?.extensionNames).toEqual(['WikibaseRepository']);
 	});
 
-	it('exposes the six Wikibase tools including the write tools', () => {
+	it('exposes the seven Wikibase tools including the write tools', () => {
 		const wikibase = extensionPacks.find((p) => p.id === 'wikibase');
 		expect(wikibase?.tools.map((t) => t.name)).toEqual([
 			'wikibase-search-entities',
@@ -38,6 +38,7 @@ describe('extensionPacks', () => {
 			'wikibase-query',
 			'wikibase-edit-entity',
 			'wikibase-add-statement',
+			'wikibase-remove-statement',
 			'wikibase-setsitelink',
 		]);
 	});

@@ -4,6 +4,7 @@ import { wikibaseGetEntity } from './wikibase-get-entity.ts';
 import { wikibaseQuery } from './wikibase-query.ts';
 import { wikibaseEditEntity } from './wikibase-edit-entity.ts';
 import { wikibaseAddStatement } from './wikibase-add-statement.ts';
+import { wikibaseRemoveStatement } from './wikibase-remove-statement.ts';
 import { wikibaseSetSitelink } from './wikibase-setsitelink.ts';
 import { WIKIBASE_ERROR_CODES, WIKIBASE_ERROR_CODE_PREFIXES } from './errorCodes.ts';
 
@@ -19,6 +20,7 @@ export const wikibasePack: ExtensionPack = {
 		wikibaseQuery,
 		wikibaseEditEntity,
 		wikibaseAddStatement,
+		wikibaseRemoveStatement,
 		wikibaseSetSitelink,
 	],
 	errorCodes: WIKIBASE_ERROR_CODES,

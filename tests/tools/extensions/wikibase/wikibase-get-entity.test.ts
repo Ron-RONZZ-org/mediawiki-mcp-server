@@ -86,6 +86,60 @@ describe('wikibase-get-entity', () => {
 		expect(text).toContain('P106 (occupation): Q36834 (composer)');
 	});
 
+	it('appends the claim GUID when statementIds is set', async () => {
+		const entity = {
+			entities: {
+				Q42: {
+					type: 'item',
+					id: 'Q42',
+					claims: {
+						P31: [
+							{
+								id: 'Q42$31',
+								mainsnak: itemSnak('P31', 'Q5'),
+								rank: 'normal',
+							},
+						],
+					},
+				},
+			},
+		};
+		const mock = routedMwn(entity);
+		const ctx = contextOn(mock);
+
+		const result = await wikibaseGetEntity.handle(
+			toolArgs(wikibaseGetEntity, { entityId: 'Q42', statementIds: true }),
+			ctx,
+		);
+
+		expect(assertStructuredData(result).statements).toEqual([
+			'P31 (instance of): Q5 (human) {Q42$31}',
+		]);
+	});
+
+	it('omits the claim GUID by default', async () => {
+		const entity = {
+			entities: {
+				Q42: {
+					type: 'item',
+					id: 'Q42',
+					claims: {
+						P31: [{ id: 'Q42$31', mainsnak: itemSnak('P31', 'Q5'), rank: 'normal' }],
+					},
+				},
+			},
+		};
+		const mock = routedMwn(entity);
+		const ctx = contextOn(mock);
+
+		const result = await wikibaseGetEntity.handle(
+			toolArgs(wikibaseGetEntity, { entityId: 'Q42' }),
+			ctx,
+		);
+
+		expect(assertStructuredData(result).statements).toEqual(['P31 (instance of): Q5 (human)']);
+	});
+
 	it('resolves every referenced property and item label in one batched follow-up', async () => {
 		const mock = routedMwn(Q42);
 		const ctx = contextOn(mock);
