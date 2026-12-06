@@ -47,6 +47,12 @@ const inputSchema = {
 		.describe(
 			'Restricts the statements to this one property, and reads every value it holds. The way to read a heavily-used property on an entity whose full statement list is capped.',
 		),
+	statementIds: z
+		.boolean()
+		.optional()
+		.describe(
+			"Appends each rendered statement's ID (a claim GUID such as Q42$8f1a-…) in braces, so wikibase-remove-statement can name that exact claim with statementId. Off by default because the IDs lengthen every line and most reads do not need them.",
+		),
 } as const;
 
 interface TermValue {
@@ -66,7 +72,7 @@ interface EntityResponse {
 
 export const wikibaseGetEntity: Tool<typeof inputSchema> = {
 	name: 'wikibase-get-entity',
-	description: `Returns one Wikibase item, property or lexeme as compact text: its label, description and aliases, then its statements, one line per property in the form \`P106 (occupation): Q36834 (composer)\`. Enabled only when the wiki is a Wikibase repository. A property also reports its datatype; a lexeme carries lemmas rather than terms, none of which this tool renders, so a lexeme comes back as its statements alone. Other entity types, such as MediaInfo M-ids, are refused.\n\nReferenced property and item IDs carry their labels, so values read as names rather than as bare Q-ids; on a heavily-described entity, an ID past the label-lookup budget appears bare. Qualifiers and references are summarised by count, not listed. Statements are ordered preferred rank first; deprecated ones are marked.\n\nEntities on a large Wikibase carry hundreds of statements, so the statement list is capped at ${MAX_PROPERTIES} properties, whichever the wiki lists first rather than the most used, and ${MAX_VALUES_PER_PROPERTY} values per property, and the response body is truncated at 75000 bytes by default; set property to read one property in full. To find an entity's ID, use wikibase-search-entities.`,
+	description: `Returns one Wikibase item, property or lexeme as compact text: its label, description and aliases, then its statements, one line per property in the form \`P106 (occupation): Q36834 (composer)\`. Enabled only when the wiki is a Wikibase repository. A property also reports its datatype; a lexeme carries lemmas rather than terms, none of which this tool renders, so a lexeme comes back as its statements alone. Other entity types, such as MediaInfo M-ids, are refused.\n\nReferenced property and item IDs carry their labels, so values read as names rather than as bare Q-ids; on a heavily-described entity, an ID past the label-lookup budget appears bare. Qualifiers and references are summarised by count, not listed. Statements are ordered preferred rank first; deprecated ones are marked.\n\nEntities on a large Wikibase carry hundreds of statements, so the statement list is capped at ${MAX_PROPERTIES} properties, whichever the wiki lists first rather than the most used, and ${MAX_VALUES_PER_PROPERTY} values per property, and the response body is truncated at 75000 bytes by default; set property to read one property in full. Set statementIds to append each statement's claim GUID in braces, so wikibase-remove-statement can remove that exact claim with statementId (propertyId plus a value removes by value and needs no ID). To find an entity's ID, use wikibase-search-entities.`,
 	inputSchema,
 	annotations: {
 		title: 'Get Wikibase entity',
@@ -78,7 +84,10 @@ export const wikibaseGetEntity: Tool<typeof inputSchema> = {
 	failureVerb: 'get Wikibase entity',
 	target: (a) => a.entityId,
 
-	async handle({ entityId, language, property }, ctx: ToolContext): Promise<CallToolResult> {
+	async handle(
+		{ entityId, language, property, statementIds },
+		ctx: ToolContext,
+	): Promise<CallToolResult> {
 		const id = entityId.toUpperCase();
 		const termLanguage = await resolveLanguage(ctx, language);
 		const mwn = await ctx.mwn();
@@ -114,7 +123,12 @@ export const wikibaseGetEntity: Tool<typeof inputSchema> = {
 			MAX_PROPERTIES,
 		);
 		const labels = await resolveLabels(ctx, mwn, claims, maxValues, termLanguage);
-		const rendered = renderClaims(claims, (referenced) => labels.get(referenced), maxValues);
+		const rendered = renderClaims(
+			claims,
+			(referenced) => labels.get(referenced),
+			maxValues,
+			statementIds === true,
+		);
 		const capped = capLinesByBytes(rendered.lines);
 
 		return ctx.format.ok({

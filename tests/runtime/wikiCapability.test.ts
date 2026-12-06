@@ -244,6 +244,7 @@ describe('WRITE_TOOL_NAMES', () => {
 				'neowiki-update-subject',
 				'wikibase-add-statement',
 				'wikibase-edit-entity',
+				'wikibase-remove-statement',
 				'wikibase-setsitelink',
 			].sort(),
 		);
