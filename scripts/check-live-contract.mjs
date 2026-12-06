@@ -81,12 +81,23 @@ async function fetchGroup(flow) {
 	return asMap(entries, group === 'classes' ? 'classKey' : 'kind');
 }
 
+const checked = [];
+
 for (const [flow, node] of Object.entries(contract.flows)) {
+	// Not every contract flow has a live discovery endpoint on the wiki
+	// (the animation field contract is pinned by the animation tools, with no
+	// action=*-fields sibling). Skip it instead of crashing on
+	// ENDPOINTS[flow] being undefined.
+	if (!Object.hasOwn(ENDPOINTS, flow)) {
+		console.log(`[skip] ${flow}: no live discovery endpoint mapping`);
+		continue;
+	}
 	const pinned = node.kinds ?? node.classes ?? {};
 	const live = await fetchGroup(flow);
 	if (live === null) {
 		continue;
 	}
+	checked.push(flow);
 	compareSets(`${flow} keys`, Object.keys(pinned), [...live.keys()]);
 	for (const [name, entry] of Object.entries(pinned)) {
 		const liveEntry = live.get(name);
@@ -123,4 +134,4 @@ if (problems.length > 0) {
 	process.exit(1);
 }
 
-console.log(`Contract matches ${WIKI}: ${Object.keys(contract.flows).join(', ')}.`);
+console.log(`Contract matches ${WIKI}: ${checked.join(', ')}.`);
