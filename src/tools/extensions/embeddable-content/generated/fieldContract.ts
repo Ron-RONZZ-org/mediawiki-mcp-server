@@ -27,6 +27,7 @@ export const SPECIAL_CONTENT_FIELD_NAMES = [
 	'date',
 	'note',
 	'preNote',
+	'contentIsWikitext',
 	'describes',
 	'programmingLanguage',
 	'implementationOf',
