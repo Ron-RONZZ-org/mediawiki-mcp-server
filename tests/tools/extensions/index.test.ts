@@ -11,7 +11,7 @@ import type { ExtensionPack } from '../../../src/tools/extensions/types.ts';
 import type { Tool } from '../../../src/runtime/tool.ts';
 
 describe('extensionPacks', () => {
-	it('contains smw, bucket, cargo, neowiki, wikibase, embeddable and citation in registration order', () => {
+	it('contains every registered pack in registration order', () => {
 		expect(extensionPacks.map((p) => p.id)).toEqual([
 			'smw',
 			'bucket',
@@ -22,6 +22,7 @@ describe('extensionPacks', () => {
 			'law',
 			'citation',
 			'animation',
+			'geogebra',
 		]);
 	});
 

@@ -148,6 +148,15 @@ The animation page is content (a complete HTML document in the `Animation:` name
 | `animation-create` | Create an Animation: page and its semantic item. `page` + `content` are required (a complete HTML document, or an SVG wrapped into the minimal HTML shell); the optional facts are `attributedTo`, `author` (free text), `source`, `sourceUrl`, `year`, `license`, `licenseInfo` and `topic`. Returns `missingAuthorship` when the item still lacks an author or a licence (the page then shows a Fix banner). Requires the `edit` right. |
 | `animation-update` | Update an existing Animation: page's content (optional) and/or facts; provided facts replace their statements and `clear` removes a fact field (never both). Creates the item first when the page has none. Requires the `edit` right. |
 
+**[GeoGebra](https://www.mediawiki.org/wiki/Extension:GeoGebra) (with EmbeddableContent)**
+
+The GeoGebra page holds raw commands (content model `text`); the semantic item and its authorship facts live in EmbeddableContent. These tools create/update both in one call through the wiki's generic `action=addmediainfo` module (`type=geogebra`), so the page, the sitelinked item (label `<leaf> (GeoGebra)`, `instance of GeoGebra worksheet`) and the facts cannot drift. Gated on the EmbeddableContent and GeoGebra extensions.
+
+| Name | Description |
+|---|---|
+| `geogebra-create` | Create a GeoGebra: page and its semantic item. `page` + `content` are required; `content` is the raw command block (one complete command per line). The optional facts are `attributedTo`, `author` (free text), `source`, `sourceUrl`, `year`, `license`, `licenseInfo` and `topic`. Returns `missingAuthorship` when the item still lacks an author or a licence (the page then shows a Fix banner). Requires the `edit` right. |
+| `geogebra-update` | Update an existing GeoGebra: page's commands (optional) and/or facts; provided facts replace their statements and `clear` removes a fact field (never both). Creates the item first when the page has none. Requires the `edit` right. |
+
 **[WikibaseCitation](https://www.mediawiki.org/wiki/Extension:WikibaseCitation) (custom extension)**
 
 | Name | Description |
