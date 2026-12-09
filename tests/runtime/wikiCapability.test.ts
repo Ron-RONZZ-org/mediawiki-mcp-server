@@ -229,6 +229,8 @@ describe('WRITE_TOOL_NAMES', () => {
 				'embeddable-add-semantic-entity',
 				'embeddable-add-special-content',
 				'embeddable-dataset-upsert',
+				'geogebra-create',
+				'geogebra-update',
 				'law-cite',
 				'move-page',
 				'protect-page',

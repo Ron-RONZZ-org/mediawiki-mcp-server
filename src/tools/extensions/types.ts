@@ -1,5 +1,5 @@
 import type { Tool } from '../../runtime/tool.ts';
-import type { WikiIdentity } from '../../wikis/wikiProbe.ts';
+import type { WikiInspection } from '../../wikis/wikiProbe.ts';
 import type { ErrorCategory } from '../../errors/classifyError.ts';
 
 /**
@@ -17,7 +17,7 @@ export interface WikiGate {
 	 * Every name must be one the pack provides, which is checked at registration.
 	 */
 	readonly tools: readonly string[];
-	readonly isSatisfied: (identity: WikiIdentity) => boolean;
+	readonly isSatisfied: (identity: WikiInspection) => boolean;
 	/** What a call to a wiki that does not satisfy the gate is refused with. */
 	readonly refusal: (wikiKey: string) => string;
 }
