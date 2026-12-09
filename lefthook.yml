@@ -17,3 +17,10 @@ pre-push:
 
     - name: vitest
       run: npm test
+
+post-merge:
+  jobs:
+    - name: rebuild + reload the local MCP service
+      run: |
+        npm run build
+        systemctl --user try-restart mediawiki-mcp-server 2>/dev/null || true
