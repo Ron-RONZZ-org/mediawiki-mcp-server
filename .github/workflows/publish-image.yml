@@ -72,3 +72,32 @@ jobs:
 
       - if: startsWith(github.ref, 'refs/tags/v')
         run: cosign sign --yes ghcr.io/ron-ronzz-org/mediawiki-mcp-server@${{ steps.build.outputs.digest }}
+
+  # Auto-reload the OWUI production MCP container after a master image push.
+  # Requires repo variables MCP_DEPLOY_ENABLED=true, MCP_DEPLOY_HOST and
+  # MCP_DEPLOY_USER, and the secret MCP_DEPLOY_SSH_KEY (a key authorised for
+  # the deploy user, with NOPASSWD sudo for docker/compose).
+  deploy:
+    needs: publish
+    if: github.ref == 'refs/heads/master' && vars.MCP_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.MCP_DEPLOY_SSH_KEY }}
+
+      - name: Pull the new image and recreate the OWUI MCP container
+        run: |
+          ssh-keyscan -H "${{ vars.MCP_DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          SHORT="${GITHUB_SHA::7}"
+          IMAGE="ghcr.io/ron-ronzz-org/mediawiki-mcp-server:sha-${SHORT}"
+          ssh "${{ vars.MCP_DEPLOY_USER }}@${{ vars.MCP_DEPLOY_HOST }}" \
+            "SHORT='${SHORT}' IMAGE='${IMAGE}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          sudo docker pull "$IMAGE"
+          DIGEST=$(sudo docker image inspect "$IMAGE" --format '{{index .RepoDigests 0}}')
+          cd /opt/openwebui
+          cp -a docker-compose.yml "docker-compose.yml.bak-mcp-${SHORT}"
+          sed -i "s#image: ghcr.io/ron-ronzz-org/mediawiki-mcp-server:.*#image: ${DIGEST}#" docker-compose.yml
+          sudo docker compose up -d mediawiki-mcp-writer
+          REMOTE
