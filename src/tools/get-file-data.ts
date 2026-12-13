@@ -4,6 +4,7 @@ import type { ApiPage, ImageInfo } from 'mwn';
 import type { Tool } from '../runtime/tool.ts';
 import type { ToolContext } from '../runtime/context.ts';
 import { fileTitle } from '../wikis/fileTitle.ts';
+import { versionedFileUrl } from './fileContent.ts';
 import { wikiAuthorization } from '../wikis/wikiAuthorization.ts';
 
 const DEFAULT_IMAGE_WIDTH = 1024;
@@ -71,7 +72,7 @@ export const getFileData: Tool<typeof inputSchema> = {
 			action: 'query',
 			titles: fileTitle(title),
 			prop: 'imageinfo',
-			iiprop: 'url|size|mime',
+			iiprop: 'url|size|mime|timestamp',
 			iiurlwidth: effectiveWidth,
 			formatversion: '2',
 		});
@@ -106,6 +107,7 @@ export const getFileData: Tool<typeof inputSchema> = {
 				`File "${title}" (${info.mime ?? 'unknown type'}) cannot be rendered as an image. Use get-file for its download URL.`,
 			);
 		}
+		fetchUrl = versionedFileUrl(fetchUrl, info.timestamp);
 
 		// Fetch via mwn (the same client that read the metadata) so auth and host
 		// trust match: any file imageinfo can describe, this can also download. The

@@ -105,3 +105,30 @@ export function sourceUrlFor(info: ImageInfo, forms: FileContentForm[]): string 
 	}
 	return info.url;
 }
+
+/**
+ * Add MediaWiki's file-version query (`?_=<YYYYMMDDHHMMSS>`) to a file URL.
+ *
+ * Uploaded files are served `Cache-Control: public, max-age=1209600, immutable`
+ * and are cached at the CDN edge and by browsers. The bare `/images/...` URL is
+ * therefore a cached object: after a re-upload it keeps returning the OLD revision
+ * for up to 14 days. The wiki's own pages append the file's timestamp as `?_=`,
+ * which changes with every revision. Reproduce that here so fetching a file always
+ * reads the current bytes instead of a stale edge copy.
+ *
+ * A missing/unparseable timestamp (e.g. a fixture or a non-MediaWiki origin) leaves
+ * the URL untouched.
+ */
+export function versionedFileUrl(url: string, timestamp: string | undefined): string {
+	if (timestamp === undefined) {
+		return url;
+	}
+	const compact = timestamp.replace(/\D/g, '').slice(0, 14);
+	if (compact.length < 14) {
+		return url;
+	}
+	const [base, ...hashParts] = url.split('#');
+	const hash = hashParts.length > 0 ? `#${hashParts.join('#')}` : '';
+	const separator = base.includes('?') ? '&' : '?';
+	return `${base}${separator}_=${compact}${hash}`;
+}

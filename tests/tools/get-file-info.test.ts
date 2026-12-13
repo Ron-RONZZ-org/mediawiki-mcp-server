@@ -42,8 +42,9 @@ describe('get-file-info', () => {
 				user: 'Admin',
 				size: 12345,
 				mime: 'image/png',
-				url: 'https://test.wiki/images/example.png',
-				thumbnailUrl: 'https://test.wiki/images/thumb/example.png/200px-example.png',
+				url: 'https://test.wiki/images/example.png?_=20260101000000',
+				thumbnailUrl:
+					'https://test.wiki/images/thumb/example.png/200px-example.png?_=20260101000000',
 				contentFormats: ['image'],
 			}),
 		);

@@ -114,6 +114,21 @@ describe('get-file-content', () => {
 		);
 	});
 
+	it('fetches the versioned file URL so a re-upload is not read stale', async () => {
+		const mock = mwnWith({ ...PNG_INFO, timestamp: '2026-12-13T10:00:33Z' });
+		const ctx = fakeContext({ mwn: async () => mock as never });
+
+		const result = await getFileContent.handle({ title: 'Example.png', format: 'image' }, ctx);
+
+		expect(result.isError).toBeFalsy();
+		expect(mock.rawRequest).toHaveBeenCalledWith(
+			expect.objectContaining({
+				url: `${PNG_INFO.thumburl}?_=20261213100033`,
+				responseType: 'arraybuffer',
+			}),
+		);
+	});
+
 	it('defaults to auto and returns the image for a raster', async () => {
 		const mock = mwnWith(PNG_INFO);
 		const ctx = fakeContext({ mwn: async () => mock as never });
