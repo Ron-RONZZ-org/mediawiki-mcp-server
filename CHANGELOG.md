@@ -66,6 +66,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - `update-page` now refuses a `section=N` replace whose source does not begin with the section's heading, or whose source carries a second heading at the section's level or higher. MediaWiki replaces a section including its heading, so omitting it deletes the heading; a sibling heading in source is spliced inside the replacement and duplicates the following section. The refusal names the heading to restore, and `removeSubsections: true` does not waive it. `get-page` with `section` returns the heading, so a read-modify-write of one section is unaffected.
 ### Fixed
 
+- `get-file-content`, `get-file-data` and `get-file-info` fetch the **versioned** file URL (`?_=<timestamp>`) instead of the bare `/images/…` one. Uploaded files are served `immutable` with a 14-day TTL and are cached at the CDN edge, so the unversioned URL kept returning the previous revision after a re-upload: an agent that uploaded a new SVG then read it back saw the old bytes and concluded the upload had not landed. `get-file-info`'s `url`/`thumbnailUrl` are versioned for the same reason.
 - `scripts/check-live-contract.mjs` skips a contract flow that has no live discovery endpoint (the `animation` contract) instead of crashing on an undefined `ENDPOINTS` entry, and reports only the flows it actually compared. This restores the manual cross-repo drift check after the animation contract joined the canonical document.
 
 ## [0.20.0] - 2026-10-22

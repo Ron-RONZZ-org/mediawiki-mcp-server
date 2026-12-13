@@ -13,6 +13,7 @@ import {
 	isTextSourceMime,
 	selectForms,
 	sourceUrlFor,
+	versionedFileUrl,
 } from './fileContent.ts';
 import { rasteriseSvg } from './svgRender.ts';
 
@@ -100,7 +101,7 @@ export const getFileContent: Tool<typeof inputSchema> = {
 			action: 'query',
 			titles: fileTitle,
 			prop: 'imageinfo',
-			iiprop: 'url|size|mime',
+			iiprop: 'url|size|mime|timestamp',
 			iiurlwidth: effectiveWidth,
 			formatversion: '2',
 		});
@@ -122,10 +123,11 @@ export const getFileContent: Tool<typeof inputSchema> = {
 		}
 		const requestedForms = selection.forms;
 		const supportedForms = contentFormatsFor(info.mime);
-		const fetchUrl = sourceUrlFor(info, requestedForms);
-		if (fetchUrl === undefined) {
+		const sourceUrl = sourceUrlFor(info, requestedForms);
+		if (sourceUrl === undefined) {
 			return ctx.format.invalidInput(`File "${title}" has no download URL.`);
 		}
+		const fetchUrl = versionedFileUrl(sourceUrl, info.timestamp);
 
 		// Fetch via mwn (the same client that read the metadata) so auth and host
 		// trust match. The URL comes from the trusted configured wiki's own

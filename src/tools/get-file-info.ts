@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { ApiPage, ImageInfo } from 'mwn';
 import type { Tool } from '../runtime/tool.ts';
 import type { ToolContext } from '../runtime/context.ts';
-import { contentFormatsFor } from './fileContent.ts';
+import { contentFormatsFor, versionedFileUrl } from './fileContent.ts';
 
 const inputSchema = {
 	title: z.string().describe('File title (with or without the "File:" prefix)'),
@@ -12,7 +12,7 @@ const inputSchema = {
 export const getFileInfo: Tool<typeof inputSchema> = {
 	name: 'get-file-info',
 	description:
-		'Returns metadata for a file (uploader, timestamp, size, MIME type, content forms) along with download URLs for the thumbnail, preview, and original. contentFormats lists the forms get-file-content can return for this file: "image" (a raster the model can view), "source" (decoded SVG/text/PDF text), or both. The File: prefix is added automatically if omitted.',
+		'Returns metadata for a file (uploader, timestamp, size, MIME type, content forms) along with download URLs for the thumbnail, preview, and original (versioned with `?_=<timestamp>`, so a re-uploaded file downloads its current revision rather than a stale CDN copy). contentFormats lists the forms get-file-content can return for this file: "image" (a raster the model can view), "source" (decoded SVG/text/PDF text), or both. The File: prefix is added automatically if omitted.',
 	inputSchema,
 	annotations: {
 		title: 'Get file info',
@@ -51,6 +51,8 @@ export const getFileInfo: Tool<typeof inputSchema> = {
 			return ctx.format.notFound(`No file info available for "${title}"`);
 		}
 
+		const thumburl = (info as ImageInfo & { thumburl?: string }).thumburl;
+
 		return ctx.format.ok({
 			title: page.title,
 			descriptionUrl: info.descriptionurl,
@@ -58,8 +60,8 @@ export const getFileInfo: Tool<typeof inputSchema> = {
 			user: info.user,
 			size: info.size,
 			mime: info.mime,
-			url: info.url,
-			thumbnailUrl: (info as ImageInfo & { thumburl?: string }).thumburl,
+			url: info.url === undefined ? undefined : versionedFileUrl(info.url, info.timestamp),
+			thumbnailUrl: thumburl === undefined ? undefined : versionedFileUrl(thumburl, info.timestamp),
 			contentFormats: contentFormatsFor(info.mime),
 		});
 	},
