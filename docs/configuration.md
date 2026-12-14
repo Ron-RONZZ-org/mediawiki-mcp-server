@@ -159,6 +159,29 @@ Entries from both sources are merged. Each entry is canonicalised with `fs.realp
 
 At upload time, the supplied `filepath` must be absolute, must exist, and its symlink-resolved form must sit inside one of the configured directories. Symlinks are followed *before* the allowlist check, so a symlink pointing outside the allowlist is rejected. `..` traversal is also rejected. The resolved (canonical) path — not the caller-supplied one — is what gets uploaded.
 
+## Media directories
+
+`fetch-media` downloads an image from a caller-supplied URL into the server's filesystem, so the drawing pipeline can embed it. Downloads are **disabled by default**: the operator must name at least one writable directory.
+
+Enable them by setting one or both of:
+
+- **`MCP_MEDIA_DIRS` env var** — colon-separated list of absolute paths. Example: `MCP_MEDIA_DIRS=/media:/var/lib/fetched-media`.
+- **`mediaDirs` in `config.json`** — array of absolute paths at the top level:
+
+```json
+{
+  "defaultWiki": "my.wiki.org",
+  "mediaDirs": ["/media"],
+  "wikis": { "my.wiki.org": { "...": "..." } }
+}
+```
+
+`mediaDirs` is separate from `uploadDirs`: the first is where downloads are **written**, the second is what `upload-file` may **read**, and a deployment usually mounts the media directory into the SVG authoring server as read-only. Entries are canonicalised like `uploadDirs` and the list is fixed for the process lifetime.
+
+`fetch-media` writes to the **first** directory, under a bare file name (no separators, no `..`). The default name is `<url-stem>-<content-sha256-prefix>.<ext>`, so a repeated download of the same bytes resolves to the same path; an explicit `filename` that already exists is refused rather than overwritten.
+
+The download goes through the same SSRF guard as `upload-file-from-url` (public addresses only, redirect hops validated), is capped by `max_bytes` / `MCP_MEDIA_MAX_BYTES` (default 20 MB, hard ceiling 100 MB), and the bytes must sniff as PNG, JPEG, GIF, WebP or AVIF. SVG, HTML and other content are refused: an embedded SVG document is rejected by MediaWiki's upload check, so an SVG has to be imported and redrawn, not embedded.
+
 ## OAuth (browser-based)
 
 Browser-based OAuth lets you sign in to the wiki through a browser tab instead of pasting a long-lived token into `config.json`. It needs a one-time setup on the wiki by an admin; once that's done, every user of the MCP server signs in as themselves.

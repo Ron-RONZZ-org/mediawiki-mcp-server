@@ -23,6 +23,15 @@ const inputSchema = {
 		.boolean()
 		.optional()
 		.describe('Include thumbnail URLs in the results (default true)'),
+	thumb_width: z
+		.number()
+		.int()
+		.min(16)
+		.max(4000)
+		.optional()
+		.describe(
+			'Width in pixels of the thumbUrl rendition (default 480). A width-limited rendition is what to embed in a figure: fetch-media the thumbUrl, not the full-size fileUrl.',
+		),
 } as const;
 
 /**
@@ -129,7 +138,7 @@ export function parseSearchResponse(
 export const imageSearch: Tool<typeof inputSchema> = {
 	name: 'image-search',
 	description:
-		'Searches Wikimedia Commons for freely usable images and returns each match with the metadata a re-user needs: the file page and direct file URL, a thumbnail URL, dimensions and MIME type, and the license + author + credit (attribution requirements). The search runs against the public Commons API and needs no account. Use the results with upload-file-from-url to land a chosen image on a wiki, carrying the license/author into the File page text.',
+		'Searches Wikimedia Commons for freely usable images and returns each match with the metadata a re-user needs: the file page and direct file URL, a thumbnail URL, dimensions and MIME type, and the license + author + credit (attribution requirements). The search runs against the public Commons API and needs no account. Use the results with fetch-media to download a rendition for a figure, or with upload-file-from-url to land a chosen image on a wiki, carrying the license/author into the File page text.',
 	inputSchema,
 	annotations: {
 		title: 'Search images',
@@ -142,7 +151,7 @@ export const imageSearch: Tool<typeof inputSchema> = {
 	target: (a) => a.query,
 
 	async handle(
-		{ query, count, license, requireThumbnails },
+		{ query, count, license, requireThumbnails, thumb_width },
 		ctx: ToolContext,
 	): Promise<CallToolResult> {
 		const limit = count ?? 10;
@@ -161,7 +170,7 @@ export const imageSearch: Tool<typeof inputSchema> = {
 			iiextmetadatafilter: 'LicenseShortName|Artist|UsageTerms|ImageDescription',
 		};
 		if (requireThumbnails !== false) {
-			params.iiurlwidth = '480';
+			params.iiurlwidth = String(thumb_width ?? 480);
 		}
 
 		let data: CommonsApiResponse;

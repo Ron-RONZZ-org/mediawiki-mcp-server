@@ -22,6 +22,7 @@ async function main(): Promise<void> {
 			wikiRegistry: state.wikiRegistry,
 			defaultWikiKey: state.defaultWikiKey,
 			uploadDirs: state.uploadDirs,
+			mediaDirs: state.mediaDirs,
 			auth,
 		},
 	);

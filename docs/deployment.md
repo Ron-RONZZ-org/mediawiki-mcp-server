@@ -214,7 +214,7 @@ Defaults are safe for a localhost bind. Before exposing the HTTP transport to ot
 - **List internal destinations in `MCP_TRUSTED_HOSTS`.** Outbound fetches are SSRF-guarded, so a wiki `server` on a private or Docker-internal address (e.g. `mediawiki.svc`) is refused until you exempt it; otherwise extension tools silently disappear. See [outbound SSRF guard](#outbound-ssrf-guard).
 - **Keep static credentials out of `config.json`.** The HTTP transport refuses to start when any wiki sets `token`, or both `username` and `password`. Those would become a shared fallback identity for unauthenticated callers, defeating per-user attribution. Set `MCP_ALLOW_STATIC_FALLBACK=true` to opt into a shared-identity deployment; the server then starts with a warning naming the affected wikis.
 - **Treat the server as a secret-handling component.** It sees every caller's token in flight. Avoid verbose error logging, and do not pipe raw error objects into error-tracking services that capture arbitrary fields.
-- **Leave uploads off until you need them.** `upload-file` stays disabled until you allowlist directories via `uploadDirs` or `MCP_UPLOAD_DIRS`; see [configuration.md: upload directories](configuration.md#upload-directories).
+- **Leave uploads off until you need them.** `upload-file` stays disabled until you allowlist directories via `uploadDirs` or `MCP_UPLOAD_DIRS`, and `fetch-media` stays disabled until a writable directory is named in `mediaDirs` or `MCP_MEDIA_DIRS`; see [configuration.md: upload directories](configuration.md#upload-directories) and [media directories](configuration.md#media-directories).
 
 Both allowlists apply only to `/mcp`; `/health` and `/ready` stay reachable so container healthchecks and liveness probes keep working regardless of what you put in them.
 
@@ -224,7 +224,7 @@ Background detail for the setups above. Read it when you want the full picture o
 
 ### Environment variables
 
-These apply once you self-host the HTTP transport. The core variables common to every setup (`CONFIG`, `MCP_TRANSPORT`, `MCP_LOG_LEVEL`, the result-size caps, and local OAuth) are in the [README environment-variable table](../README.md#environment-variables); config-file substitution and upload-directory variables (`MCP_UPLOAD_DIRS`) are in [configuration.md](configuration.md).
+These apply once you self-host the HTTP transport. The core variables common to every setup (`CONFIG`, `MCP_TRANSPORT`, `MCP_LOG_LEVEL`, the result-size caps, and local OAuth) are in the [README environment-variable table](../README.md#environment-variables); config-file substitution and directory variables (`MCP_UPLOAD_DIRS`, `MCP_MEDIA_DIRS`) are in [configuration.md](configuration.md).
 
 #### HTTP transport
 

@@ -243,6 +243,7 @@ describe('MwnProviderImpl', () => {
 				defaultWiki: keys[0],
 				wikis: Object.fromEntries(keys.map((key) => [key, sample(key)])),
 				uploadDirs: [],
+				mediaDirs: [],
 			}).mwnProvider;
 		}
 

@@ -124,6 +124,7 @@ describe('GET /metrics — served by buildApp', () => {
 						},
 					},
 					uploadDirs: [],
+					mediaDirs: [],
 				}),
 				mwnProvider: mockMwnProvider,
 			},

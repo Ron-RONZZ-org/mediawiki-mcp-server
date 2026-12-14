@@ -33,6 +33,7 @@ export function createSharedContext(deps: {
 		wikis: state.wikiRegistry,
 		defaultWikiKey: state.defaultWikiKey,
 		uploadDirs: state.uploadDirs,
+		mediaDirs: state.mediaDirs,
 		wikiCache: new WikiCacheImpl(state.mwnProvider, state.wikiProbe),
 		wikiProbe: state.wikiProbe,
 		sections: new SectionServiceImpl(),

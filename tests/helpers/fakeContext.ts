@@ -15,6 +15,7 @@ import { extensionErrorVocabulary, extensionPacks } from '../../src/tools/extens
 import { RevisionNormalizer } from '../../src/services/revisionNormalize.ts';
 import type { WikiIdentity, WikiProbe } from '../../src/wikis/wikiProbe.ts';
 import { UploadDirsImpl, type UploadDirs } from '../../src/wikis/uploadDirs.ts';
+import { MediaDirsImpl } from '../../src/wikis/mediaDirs.ts';
 import { fakeLogger } from './fakeLogger.ts';
 import { fakeAuthPolicy } from './fakeAuthPolicy.ts';
 import { StdioSignIn } from '../../src/auth/stdioSignIn.ts';
@@ -95,6 +96,7 @@ export function fakeContext(overrides: Partial<ToolContext> = {}): ToolContext {
 		},
 		defaultWikiKey: 'test-wiki',
 		uploadDirs: new UploadDirsImpl([]),
+		mediaDirs: new MediaDirsImpl([]),
 		wikiCache: { invalidate: throws('wikiCache.invalidate') as never },
 		wikiProbe: probeReporting({}),
 		sections: {
