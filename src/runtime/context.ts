@@ -1,6 +1,7 @@
 import type { Mwn } from 'mwn';
 import type { WikiRegistry } from '../wikis/wikiRegistry.ts';
 import type { UploadDirs } from '../wikis/uploadDirs.ts';
+import type { MediaDirs } from '../wikis/mediaDirs.ts';
 import type { WikiCache } from '../wikis/wikiCache.ts';
 import type { WikiProbe } from '../wikis/wikiProbe.ts';
 import type { SectionService } from '../services/sectionService.ts';
@@ -25,6 +26,7 @@ export interface SharedContext {
 	readonly wikis: WikiRegistry;
 	readonly defaultWikiKey: string;
 	readonly uploadDirs: UploadDirs;
+	readonly mediaDirs: MediaDirs;
 	readonly wikiCache: WikiCache;
 	readonly wikiProbe: WikiProbe;
 	readonly sections: SectionService;

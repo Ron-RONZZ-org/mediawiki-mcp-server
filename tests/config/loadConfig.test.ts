@@ -449,6 +449,65 @@ describe('parseConfig', () => {
 		});
 	});
 
+	describe('mediaDirs', () => {
+		it('defaults to an empty array when neither source is set', () => {
+			expect(parse({ defaultWiki: 'w', wikis: { w: baseWiki } }).mediaDirs).toEqual([]);
+		});
+
+		it('parses config.json mediaDirs and canonicalises each entry', () => {
+			const realpath = (dir: string): string => (dir === '/home/user/media' ? '/media' : dir);
+
+			const config = parse(
+				{ defaultWiki: 'w', wikis: { w: baseWiki }, mediaDirs: ['/home/user/media'] },
+				{},
+				realpath,
+			);
+
+			expect(config.mediaDirs).toEqual(['/media']);
+		});
+
+		it('parses MCP_MEDIA_DIRS env var with colon separator', () => {
+			const config = parse(
+				{ defaultWiki: 'w', wikis: { w: baseWiki } },
+				{ MCP_MEDIA_DIRS: '/x:/y' },
+			);
+
+			expect(config.mediaDirs).toEqual(['/x', '/y']);
+		});
+
+		it('keeps mediaDirs independent of uploadDirs', () => {
+			const config = parse(
+				{ defaultWiki: 'w', wikis: { w: baseWiki }, uploadDirs: ['/up'] },
+				{ MCP_MEDIA_DIRS: '/media' },
+			);
+
+			expect(config.uploadDirs).toEqual(['/up']);
+			expect(config.mediaDirs).toEqual(['/media']);
+		});
+
+		it('throws when a config mediaDirs entry is relative', () => {
+			expect(() =>
+				parse({ defaultWiki: 'w', wikis: { w: baseWiki }, mediaDirs: ['relative'] }),
+			).toThrow(/mediaDirs entry "relative" must be absolute/);
+		});
+
+		it('throws when MCP_MEDIA_DIRS contains a relative entry', () => {
+			expect(() =>
+				parse({ defaultWiki: 'w', wikis: { w: baseWiki } }, { MCP_MEDIA_DIRS: '/ok:relative' }),
+			).toThrow(/MCP_MEDIA_DIRS entry "relative"/);
+		});
+
+		it('throws when a media directory cannot be canonicalised', () => {
+			const realpath = (): string => {
+				throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+			};
+
+			expect(() =>
+				parse({ defaultWiki: 'w', wikis: { w: baseWiki }, mediaDirs: ['/nope'] }, {}, realpath),
+			).toThrow(/media directory/);
+		});
+	});
+
 	// A loader that ran the command would hand back its output in place of the
 	// {exec} marker.
 	describe('exec credential source', () => {

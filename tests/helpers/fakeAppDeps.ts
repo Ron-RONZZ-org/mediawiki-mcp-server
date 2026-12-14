@@ -23,6 +23,7 @@ export function fakeAppDeps(overrides: Partial<BuildAppDeps> = {}): BuildAppDeps
 				},
 			},
 			uploadDirs: [],
+			mediaDirs: [],
 		}),
 		auth: fakeAuthPolicy({ transport: 'http' }),
 		createServerFn: () =>

@@ -128,11 +128,19 @@ export interface Config {
 	 * is canonicalised via `fs.realpathSync` at load. Empty → uploads disabled.
 	 */
 	uploadDirs: readonly string[];
+	/**
+	 * Absolute directories `fetch-media` may WRITE into. Merged from
+	 * `config.json` `mediaDirs` and the `MCP_MEDIA_DIRS` env var; each entry is
+	 * canonicalised via `fs.realpathSync` at load. The first entry receives the
+	 * download. Empty → downloads disabled.
+	 */
+	mediaDirs: readonly string[];
 }
 
 export const defaultConfig: Config = {
 	defaultWiki: 'en.wikipedia.org',
 	uploadDirs: [],
+	mediaDirs: [],
 	wikis: {
 		'en.wikipedia.org': {
 			sitename: 'Wikipedia',
@@ -268,28 +276,58 @@ function parseExecSecret(raw: unknown, fieldPath: string): ExecSecret {
 	return { exec: { command: exec.command, args: (exec.args as string[]) ?? [] } };
 }
 
+/** A directory list that is read in the config file and overridden/extended from the env. */
+interface DirSpec {
+	/** Config-file key and the name used in error messages. */
+	readonly key: string;
+	/** Environment variable carrying a `:`-separated list of absolute paths. */
+	readonly envVar: string;
+	/** Noun for the "Ensure the directory exists" sentence. */
+	readonly noun: string;
+}
+
+const UPLOAD_DIRS: DirSpec = { key: 'uploadDirs', envVar: 'MCP_UPLOAD_DIRS', noun: 'upload' };
+const MEDIA_DIRS: DirSpec = { key: 'mediaDirs', envVar: 'MCP_MEDIA_DIRS', noun: 'media' };
+
 function resolveUploadDirs(
 	rawFromConfig: unknown,
 	env: NodeJS.ProcessEnv,
 	realpath: (path: string) => string,
 ): readonly string[] {
+	return resolveDirs(rawFromConfig, env, realpath, UPLOAD_DIRS);
+}
+
+function resolveMediaDirs(
+	rawFromConfig: unknown,
+	env: NodeJS.ProcessEnv,
+	realpath: (path: string) => string,
+): readonly string[] {
+	return resolveDirs(rawFromConfig, env, realpath, MEDIA_DIRS);
+}
+
+function resolveDirs(
+	rawFromConfig: unknown,
+	env: NodeJS.ProcessEnv,
+	realpath: (path: string) => string,
+	spec: DirSpec,
+): readonly string[] {
 	const fromConfig: string[] = [];
 	if (rawFromConfig !== undefined) {
 		if (!Array.isArray(rawFromConfig)) {
-			throw new Error('Config error: uploadDirs must be an array of strings');
+			throw new Error(`Config error: ${spec.key} must be an array of strings`);
 		}
 		for (const entry of rawFromConfig) {
 			if (typeof entry !== 'string') {
-				throw new Error('Config error: uploadDirs entries must be strings');
+				throw new Error(`Config error: ${spec.key} entries must be strings`);
 			}
 			if (!path.isAbsolute(entry)) {
-				throw new Error(`Config error: uploadDirs entry "${entry}" must be absolute`);
+				throw new Error(`Config error: ${spec.key} entry "${entry}" must be absolute`);
 			}
 			fromConfig.push(entry);
 		}
 	}
 
-	const envRaw = env.MCP_UPLOAD_DIRS;
+	const envRaw = env[spec.envVar];
 	const fromEnv: string[] = [];
 	if (envRaw) {
 		for (const entry of envRaw.split(':')) {
@@ -297,7 +335,7 @@ function resolveUploadDirs(
 				continue;
 			}
 			if (!path.isAbsolute(entry)) {
-				throw new Error(`Config error: MCP_UPLOAD_DIRS entry "${entry}" must be absolute`);
+				throw new Error(`Config error: ${spec.envVar} entry "${entry}" must be absolute`);
 			}
 			fromEnv.push(entry);
 		}
@@ -310,7 +348,7 @@ function resolveUploadDirs(
 			canonical = realpath(raw);
 		} catch (err) {
 			throw new Error(
-				`Config error: upload directory "${raw}" cannot be resolved (${errorMessage(err)}). Ensure the directory exists before starting the server.`,
+				`Config error: ${spec.noun} directory "${raw}" cannot be resolved (${errorMessage(err)}). Ensure the directory exists before starting the server.`,
 			);
 		}
 		if (!canonicalised.includes(canonical)) {
@@ -360,9 +398,10 @@ export function parseConfig(
 	const allowWikiManagement =
 		typeof p.allowWikiManagement === 'boolean' ? p.allowWikiManagement : undefined;
 	const uploadDirs = resolveUploadDirs(p.uploadDirs, env, realpath);
+	const mediaDirs = resolveMediaDirs(p.mediaDirs, env, realpath);
 	const rawWikis = p.wikis;
 	if (typeof rawWikis !== 'object' || rawWikis === null || Array.isArray(rawWikis)) {
-		return { defaultWiki, wikis: {}, allowWikiManagement, uploadDirs };
+		return { defaultWiki, wikis: {}, allowWikiManagement, uploadDirs, mediaDirs };
 	}
 	const wikis: Record<string, WikiConfig> = {};
 	for (const [key, rawWiki] of Object.entries(rawWikis)) {
@@ -374,7 +413,7 @@ export function parseConfig(
 	}
 	applyOAuth2ClientIdOverride(wikis, defaultWiki, env);
 	applyOAuth2ClientSecretOverride(wikis, defaultWiki, env);
-	return { defaultWiki, wikis, allowWikiManagement, uploadDirs };
+	return { defaultWiki, wikis, allowWikiManagement, uploadDirs, mediaDirs };
 }
 
 /**
@@ -424,6 +463,7 @@ export function loadConfigFromFile(): Config {
 		return {
 			...defaultConfig,
 			uploadDirs: resolveUploadDirs(undefined, process.env, fs.realpathSync),
+			mediaDirs: resolveMediaDirs(undefined, process.env, fs.realpathSync),
 		};
 	}
 	return parseConfig(fs.readFileSync(configPath, 'utf-8'), process.env, fs.realpathSync);

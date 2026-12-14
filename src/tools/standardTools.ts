@@ -17,6 +17,7 @@ import { renderSvg } from './render-svg.ts';
 import { getFile } from './get-file.ts';
 import { getFileData } from './get-file-data.ts';
 import { imageSearch } from './image-search.ts';
+import { fetchMedia } from './fetch-media.ts';
 import { getRevision } from './get-revision.ts';
 import { getSiteInfo } from './get-site-info.ts';
 import { getCategoryMembers } from './get-category-members.ts';
@@ -66,6 +67,7 @@ export const standardTools: Tool<any>[] = [
 	getCategoryMembers,
 	getLinksHere,
 	imageSearch,
+	fetchMedia,
 	listWikis,
 	whoami,
 	createPage,

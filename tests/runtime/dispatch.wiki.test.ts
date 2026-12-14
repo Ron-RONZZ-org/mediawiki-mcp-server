@@ -122,6 +122,7 @@ describe('dispatch wiki resolution', () => {
 				defaultWiki: 'main',
 				wikis: { main: site('main-tag'), other: site('other-tag') },
 				uploadDirs: [],
+				mediaDirs: [],
 			}),
 			mwnProvider,
 		};

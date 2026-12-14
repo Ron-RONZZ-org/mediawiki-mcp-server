@@ -24,6 +24,7 @@ const testConfig: Config = {
 		},
 	},
 	uploadDirs: [],
+	mediaDirs: [],
 };
 
 function contextOverStubbedBot(): {

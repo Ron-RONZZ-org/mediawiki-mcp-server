@@ -45,6 +45,7 @@ function appState(fakeAsUrl: string) {
 			},
 		},
 		uploadDirs: [],
+		mediaDirs: [],
 	});
 }
 

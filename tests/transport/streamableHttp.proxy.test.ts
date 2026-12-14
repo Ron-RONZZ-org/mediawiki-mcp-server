@@ -46,6 +46,7 @@ function appState(fakeAsUrl: string) {
 			},
 		},
 		uploadDirs: [],
+		mediaDirs: [],
 	});
 }
 
@@ -837,6 +838,7 @@ describe('private wiki — connection-time auth challenge', () => {
 				},
 			},
 			uploadDirs: [],
+			mediaDirs: [],
 		});
 		return fakeAppDeps({
 			state,
@@ -917,6 +919,7 @@ describe('private wiki — connection-time auth challenge', () => {
 				},
 			},
 			uploadDirs: [],
+			mediaDirs: [],
 		});
 		buildApp(fakeAppDeps({ state }));
 
@@ -944,6 +947,7 @@ describe('private wiki — connection-time auth challenge', () => {
 				},
 			},
 			uploadDirs: [],
+			mediaDirs: [],
 		});
 		buildApp(fakeAppDeps({ state }));
 

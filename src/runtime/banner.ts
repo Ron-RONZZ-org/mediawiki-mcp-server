@@ -3,6 +3,7 @@ import { logger } from './logger.ts';
 import { classifyAuthShape, type AuthPolicy } from './authShape.ts';
 import type { WikiRegistry } from '../wikis/wikiRegistry.ts';
 import type { UploadDirs } from '../wikis/uploadDirs.ts';
+import type { MediaDirs } from '../wikis/mediaDirs.ts';
 
 // https://github.com/nodejs/node/issues/51347#issuecomment-2111337854
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- compile-time JSON import; ESM `import ... assert { type: 'json' }` migration is a separate follow-up
@@ -29,6 +30,7 @@ export interface BannerDeps {
 	readonly wikiRegistry: WikiRegistry;
 	readonly defaultWikiKey: string;
 	readonly uploadDirs: UploadDirs;
+	readonly mediaDirs: MediaDirs;
 	readonly auth: AuthPolicy;
 }
 
@@ -43,6 +45,7 @@ export function emitStartupBanner(opts: CreateServerOptions, deps: BannerDeps): 
 		wikis: Object.keys(wikis),
 		allow_wiki_management: deps.wikiRegistry.isManagementAllowed(),
 		upload_dirs_configured: deps.uploadDirs.list().length > 0,
+		media_dirs_configured: deps.mediaDirs.list().length > 0,
 	};
 	if (opts.transport === 'http') {
 		data.host = opts.http.host;

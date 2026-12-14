@@ -571,6 +571,7 @@ export function startHttpServer(): void {
 			wikiRegistry: state.wikiRegistry,
 			defaultWikiKey: state.defaultWikiKey,
 			uploadDirs: state.uploadDirs,
+			mediaDirs: state.mediaDirs,
 			auth,
 		},
 	);
