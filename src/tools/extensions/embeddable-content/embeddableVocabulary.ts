@@ -98,7 +98,7 @@ export interface ResolvedVocabulary {
 type Path = string;
 
 /**
- * Reference-instance defaults, verified against wikibase.ronzz.org on
+ * Reference-instance defaults, verified against librescience.org on
  * 2026-08-30. The instance's P-numbers do not match the extension's
  * config-docblock commentary (its own config map is what counts), so these
  * are only the seed for a runtime check: each default ID is read back from

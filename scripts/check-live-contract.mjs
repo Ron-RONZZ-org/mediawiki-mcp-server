@@ -6,7 +6,7 @@
 // before a model sees a class the add tool cannot accept.
 //
 // Usage:
-//   WIKI_URL=https://wikibase.ronzz.org node scripts/check-live-contract.mjs
+//   WIKI_URL=https://librescience.org node scripts/check-live-contract.mjs
 //
 // Exit codes: 0 = no drift, 1 = drift or a request failure.
 
@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const WIKI = (process.env.WIKI_URL ?? 'https://wikibase.ronzz.org').replace(/\/$/, '');
+const WIKI = (process.env.WIKI_URL ?? 'https://librescience.org').replace(/\/$/, '');
 const contractPath = join(
 	dirname(fileURLToPath(import.meta.url)),
 	'..',

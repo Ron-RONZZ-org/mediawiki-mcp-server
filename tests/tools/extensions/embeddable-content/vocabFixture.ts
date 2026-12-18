@@ -1,5 +1,5 @@
 /**
- * The reference instance's vocabulary (wikibase.ronzz.org, verified
+ * The reference instance's vocabulary (librescience.org, verified
  * 2026-08-30), as the wbgetentities response the resolver expects. Kept in
  * step with the DEFAULT_* tables in
  * src/tools/extensions/embeddable-content/embeddableVocabulary.ts — a drift
