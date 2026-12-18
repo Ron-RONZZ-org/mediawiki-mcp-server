@@ -31,7 +31,7 @@ const inputSchema = {
 export const lawSearch: Tool<typeof inputSchema> = {
 	name: 'law-search',
 	description:
-		"Searches the RonzzWikiBase law corpus through the wiki's action=lawsearch. Use it before law-cite: pass a title, an official number (e.g. 85-197) or an article reference, then pick the exact law_key + reference_code from the result. The corpus is the offline, versioned text from the official open-data sources (DILA LEGI codes and constitutional texts, CONSTIT, CASS, JADE); it is not a live legal-API call. Returns `laws` and `articles` rows with law_key, reference_code, section_path, status, nature, court and any existing citable item_id.",
+		"Searches the Libre Science law corpus through the wiki's action=lawsearch. Use it before law-cite: pass a title, an official number (e.g. 85-197) or an article reference, then pick the exact law_key + reference_code from the result. The corpus is the offline, versioned text from the official open-data sources (DILA LEGI codes and constitutional texts, CONSTIT, CASS, JADE); it is not a live legal-API call. Returns `laws` and `articles` rows with law_key, reference_code, section_path, status, nature, court and any existing citable item_id.",
 	inputSchema,
 	annotations: {
 		title: 'Search the law corpus',

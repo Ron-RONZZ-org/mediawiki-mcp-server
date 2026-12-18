@@ -24,7 +24,7 @@ const inputSchema = {
 export const lawGet: Tool<typeof inputSchema> = {
 	name: 'law-get',
 	description:
-		"Reads one law or one article from the RonzzWikiBase law corpus through the wiki's action=lawget. Returns the law row (official identifier, title, nature, number, court, status, version dates, source URL) and, when `article` is given, the article row with its text, reference code, section path and status. A Conseil constitutionnel decision is split into its numbered considérants; a Cour de cassation or JADE decision is one row (arrêt/avis/ordonnance/décision). Use law-search first to discover the law_key and reference code.",
+		"Reads one law or one article from the Libre Science law corpus through the wiki's action=lawget. Returns the law row (official identifier, title, nature, number, court, status, version dates, source URL) and, when `article` is given, the article row with its text, reference code, section path and status. A Conseil constitutionnel decision is split into its numbered considérants; a Cour de cassation or JADE decision is one row (arrêt/avis/ordonnance/décision). Use law-search first to discover the law_key and reference code.",
 	inputSchema,
 	annotations: {
 		title: 'Read a law or article',
