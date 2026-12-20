@@ -4,6 +4,7 @@ import { callDeadline, WIKI_CONNECT_TIMEOUT_MS } from '../runtime/callDeadline.t
 import { withCallBounds } from './abortableMwn.ts';
 import type { ExecSecret, WikiConfig } from '../config/loadConfig.ts';
 import { redactAuthorizationHeader, wrapMwnErrors } from './mwnErrorSanitizer.ts';
+import { withSessionLossRelogin } from './sessionLossRelogin.ts';
 import type { WikiRegistry } from './wikiRegistry.ts';
 
 export interface MwnProvider {
@@ -150,6 +151,9 @@ export class MwnProviderImpl implements MwnProvider {
 			throw error;
 		}
 
-		return wrapMwnErrors(instance, effectiveToken);
+		// Session-loss relogin retry sits outside the sanitizer so mwn's own
+		// `assertuserfailed` recovery (which calls `this.bot.login()`) reaches it;
+		// both sit inside the per-request call bounds added by `createSharedContext`.
+		return withSessionLossRelogin(wrapMwnErrors(instance, effectiveToken), key);
 	}
 }

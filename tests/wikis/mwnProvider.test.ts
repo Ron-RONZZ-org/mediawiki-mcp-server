@@ -356,6 +356,47 @@ describe('MwnProviderImpl', () => {
 		expect(wikis.requests[0]?.signal?.aborted).toBe(false);
 	});
 
+	it('retries mwn’s automatic relogin once when a lost session breaks the first attempt', async () => {
+		const signIns: MwnOptions[] = [];
+		const requests: SentRequest[] = [];
+		let loginPosts = 0;
+		const wikis: FakeWikis = {
+			signIns,
+			requests,
+			createMwn: (options) => {
+				signIns.push(options);
+				const mwn = new Mwn(options);
+				vi.spyOn(mwn, 'rawRequest').mockImplementation((async (request: RawRequest) => {
+					const sent = asSent(request);
+					requests.push(sent);
+					if (sent.params.get('action') === 'login') {
+						loginPosts += 1;
+						// The initial sign-in succeeds; the automatic relogin's first
+						// POST is the one that arrives without the token's session.
+						if (loginPosts === 2) {
+							return {
+								data: {
+									login: {
+										result: 'Failed',
+										reason: 'Unable to continue login. Your session most likely timed out.',
+									},
+								},
+							};
+						}
+					}
+					return { data: SIGNED_IN };
+				}) as never);
+				return mwn;
+			},
+		};
+		const provider = providerOn(wikis, { configs: { a: { ...sample('a'), ...BOT_PASSWORD } } });
+
+		const bot = await provider.get('a');
+		await bot.login();
+
+		expect(loginPosts).toBe(3);
+	});
+
 	describe('lazy exec-backed credentials', () => {
 		const execWiki = (name: string): WikiConfig => ({
 			...sample(name),
