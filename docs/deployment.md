@@ -179,6 +179,21 @@ Each release publishes the following tags (examples shown for `0.8.0`; substitut
 | `edge` | Tip of `master` | Tracking unreleased changes; no stability promise |
 | `@sha256:<digest>` | Immutable digest | Strongest immutability guarantee |
 
+### Automatic deployment to ronzz.ORG
+
+The `Publish Image` workflow also deploys the fork's image to the production host `ronzz-linux-server-2` after every push to `master`. The workflow's `deploy` job opens an SSH session and asks the host for one deployment; the host pulls the image, rewrites the digest pin in its compose file, recreates the `mediawiki-mcp-writer` container, waits for the health check and restores the previous pin when the new container never turns healthy.
+
+The job is gated on three repository variables and one secret:
+
+| Name | Kind | Value |
+|---|---|---|
+| `MCP_DEPLOY_ENABLED` | variable | `true` — set it to `false` to stop the deployments |
+| `MCP_DEPLOY_HOST` | variable | the deployment host |
+| `MCP_DEPLOY_USER` | variable | the deploy user on that host |
+| `MCP_DEPLOY_SSH_KEY` | secret | the deploy key; on the host it is limited to the deploy tooling by a forced command and an allowlist |
+
+The host side of the mechanism lives in `ronzz-it-tools` (`tools/admin-tools/mcp-auto-update/`).
+
 ### Verify the image signature
 
 Release builds (anything with a semver tag) are signed via [cosign](https://github.com/sigstore/cosign) keyless signing using GitHub's OIDC identity. Verify before deploying:
