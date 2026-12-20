@@ -76,36 +76,28 @@ jobs:
   # Auto-reload the OWUI production MCP container after a master image push.
   # Requires repo variables MCP_DEPLOY_ENABLED=true, MCP_DEPLOY_HOST and
   # MCP_DEPLOY_USER, and the secret MCP_DEPLOY_SSH_KEY (a key authorised for
-  # the deploy user, with NOPASSWD sudo for docker/compose).
+  # the deploy user, with the forced command mcp-deploy-ssh).
+  #
+  # The host side does the work: it pulls the image, rewrites the compose pin
+  # to the image digest, recreates the container, waits for it to become
+  # healthy and rolls back to the previous pin when it does not.
   deploy:
     needs: publish
     if: github.ref == 'refs/heads/master' && vars.MCP_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: webfactory/ssh-agent@v0.9.1
-        with:
-          ssh-private-key: ${{ secrets.MCP_DEPLOY_SSH_KEY }}
-
-      - name: Pull the new image and recreate the OWUI MCP container
+      - name: Deploy to ronzz-linux-server-2
+        env:
+          DEPLOY_HOST: ${{ vars.MCP_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.MCP_DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.MCP_DEPLOY_SSH_KEY }}
         run: |
-          ssh-keyscan -H "${{ vars.MCP_DEPLOY_HOST }}" >> ~/.ssh/known_hosts
-          SHORT="${GITHUB_SHA::7}"
-          IMAGE="ghcr.io/ron-ronzz-org/mediawiki-mcp-server:sha-${SHORT}"
-          ssh "${{ vars.MCP_DEPLOY_USER }}@${{ vars.MCP_DEPLOY_HOST }}" \
-            "SHORT='${SHORT}' IMAGE='${IMAGE}' bash -s" <<'REMOTE'
           set -euo pipefail
-          sudo docker pull "$IMAGE"
-          DIGEST=$(sudo docker image inspect "$IMAGE" --format '{{index .RepoDigests 0}}')
-          cd /opt/openwebui
-          cp -a docker-compose.yml "docker-compose.yml.bak-mcp-${SHORT}"
-          # The pin is written as a digest (`...mediawiki-mcp-server@sha256:…`) after the
-          # first deploy, so the pattern must accept BOTH `:tag` and `@sha256:` forms.
-          # (A `mediawiki-mcp-server:` pattern silently matched nothing on every later
-          # run and the deploy "succeeded" without changing the container.)
-          sed -i "s#image: ghcr.io/ron-ronzz-org/mediawiki-mcp-server.*#image: ${DIGEST}#" docker-compose.yml
-          grep -qF "$DIGEST" docker-compose.yml || {
-            echo "compose pin was not updated to $DIGEST" >&2
-            exit 1
-          }
-          sudo docker compose up -d mediawiki-mcp-writer
-          REMOTE
+          # The published tag is the short commit sha (see the publish job).
+          IMAGE_TAG="sha-${GITHUB_SHA::7}"
+          printf '%s\n' "$DEPLOY_KEY" > /tmp/deploy_key
+          chmod 600 /tmp/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          ssh -i /tmp/deploy_key -o IdentitiesOnly=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" "mcp-deploy mediawiki-mcp-writer ${IMAGE_TAG}"
+          rm -f /tmp/deploy_key
