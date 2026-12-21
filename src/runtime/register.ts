@@ -1,9 +1,12 @@
-import type {
-	McpServer,
-	RegisteredTool,
-	ServerContext,
-	ToolCallback,
-	CallToolResult,
+import {
+	fromJsonSchema,
+	type JsonSchemaType,
+	type McpServer,
+	type RegisteredTool,
+	type ServerContext,
+	type StandardSchemaWithJSON,
+	type ToolCallback,
+	type CallToolResult,
 } from '@modelcontextprotocol/server';
 import type { ZodRawShape, z } from 'zod';
 import type { Tool } from './tool.ts';
@@ -28,6 +31,16 @@ export function register<TSchema extends ZodRawShape, TCtx extends SharedContext
 	tool: Tool<TSchema, TCtx>,
 	handler: (args: z.infer<z.ZodObject<TSchema>>) => Promise<CallToolResult>,
 ): RegisteredTool {
+	// A contract-driven tool supplies its own JSON Schema document; the SDK
+	// wraps it with fromJsonSchema (Ajv validation on Node, the schema passed
+	// through verbatim to tools/list). Every other tool keeps the static zod
+	// shape joined with the shared `wiki` argument.
+	const dynamicSchema = tool.jsonSchema?.();
+	const inputSchema: StandardSchemaWithJSON =
+		dynamicSchema !== undefined
+			? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated JSON Schema built by buildAddToolJsonSchema
+				fromJsonSchema(dynamicSchema as JsonSchemaType)
+			: buildToolInputSchema(tool);
 	return server.registerTool(
 		tool.name,
 		{
@@ -36,8 +49,8 @@ export function register<TSchema extends ZodRawShape, TCtx extends SharedContext
 			// with the shared `wiki` field merged in) in a `z.object()`. The cast
 			// re-narrows it to `TSchema` for the SDK's generic boundary; the merged
 			// `wiki` field is an optional extra the handler simply ignores.
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic boundary; the merged schema is a superset of TSchema
-			inputSchema: buildToolInputSchema(tool) as z.ZodObject<TSchema>,
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic boundary; the dynamic JSON Schema / merged zod schema is a superset of TSchema
+			inputSchema: inputSchema as unknown as z.ZodObject<TSchema>,
 			annotations: tool.annotations,
 		},
 		// The SDK callback signature is `(args, ctx) => ...`. Descriptor handlers

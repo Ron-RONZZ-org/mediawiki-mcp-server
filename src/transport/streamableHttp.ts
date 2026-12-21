@@ -45,6 +45,10 @@ import { emitStartupBanner } from '../runtime/banner.ts';
 import { createSharedContext } from '../runtime/createContext.ts';
 import { registerShutdownHandlers, resolveShutdownGrace } from '../runtime/shutdown.ts';
 import { readAuthPolicy, usesOAuthSignIn, type AuthPolicy } from '../runtime/authShape.ts';
+import {
+	initFieldContractCache,
+	primeFieldContracts,
+} from '../tools/extensions/embeddable-content/fieldContract.ts';
 
 export function resolveMcpHostValidation(
 	host: string,
@@ -527,7 +531,7 @@ export function buildApp(deps: BuildAppDeps): BuiltApp {
 // out of module top-level so importing this module (for buildApp or a pure
 // helper, as the tests do) has no side effects — no config read, no process.exit,
 // no bound socket.
-export function startHttpServer(): void {
+export async function startHttpServer(): Promise<void> {
 	// Wiki config must load before HTTP config so checkHttpDeployment below can
 	// inspect wikiRegistry.getAll(). resolveHttpConfig() reads only env vars and
 	// is order-independent — placed after for visual grouping with the HTTP setup.
@@ -590,6 +594,14 @@ export function startHttpServer(): void {
 	} else {
 		logger.warning('Rate limiting is disabled (MCP_RATE_LIMIT=0).');
 	}
+	// Start-up contract cache: fatal when the cache directory is not writable
+	// (live-first-run + disk last-known-good is a guarantee, not a best effort).
+	// The prime is bounded so an unreachable wiki cannot block the listener; a
+	// wiki with no cached contract stays unknown and refuses add calls until a
+	// live fetch succeeds.
+	initFieldContractCache();
+	await primeFieldContracts(ctx);
+
 	const { app, inFlight, mcpHandler } = buildApp({
 		state,
 		auth,

@@ -9,6 +9,15 @@ export interface Tool<TSchema extends ZodRawShape, TCtx extends SharedContext = 
 	readonly description: string;
 	readonly inputSchema: TSchema;
 	/**
+	 * When present, the tool's whole input schema as a JSON Schema document
+	 * (draft 2020-12), registered with the SDK via `fromJsonSchema` instead of
+	 * the static zod shape above. Used by the contract-driven EmbeddableContent
+	 * tools: the zod `inputSchema` then describes only the static core
+	 * arguments (for TypeScript typing and tests), while the advertised and
+	 * validated schema is built from the wiki's live field contract.
+	 */
+	readonly jsonSchema?: () => Record<string, unknown>;
+	/**
 	 * readOnlyHint is required, not optional as in the SDK, because it decides
 	 * whether the read-only gate treats the tool as a write (isWriteTool in
 	 * wikiCapability.ts).

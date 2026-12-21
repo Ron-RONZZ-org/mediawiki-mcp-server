@@ -11,7 +11,7 @@ async function main(): Promise<void> {
 	const transportType = process.env.MCP_TRANSPORT || 'stdio';
 	if (transportType === 'http') {
 		const { startHttpServer } = await import('./transport/streamableHttp.ts');
-		startHttpServer();
+		await startHttpServer();
 	} else {
 		await import('./transport/stdio.ts');
 	}

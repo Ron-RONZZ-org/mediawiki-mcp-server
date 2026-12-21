@@ -73,6 +73,32 @@ describe('createServer tool offering', () => {
 	});
 });
 
+describe('createServer contract-driven tool schemas', () => {
+	it('advertises the embeddable add tool fields built from the live field contract', async () => {
+		const server = await createServer(fakeContext());
+		const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+		const client = new Client({ name: 'server-test', version: '0.0.0' });
+		await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+		try {
+			const { tools } = await client.listTools();
+			const tool = tools.find((entry) => entry.name === 'embeddable-add-semantic-entity');
+			if (tool === undefined) {
+				throw new Error('embeddable-add-semantic-entity is not offered');
+			}
+			const properties =
+				(tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
+			expect(properties).toHaveProperty('givenName');
+			expect(properties).toHaveProperty('dateOfBirth');
+			expect(properties).toHaveProperty('extraFields');
+			expect(properties).toHaveProperty('wiki');
+			// The client-side policy exclusion applies on top of the contract.
+			expect(properties).not.toHaveProperty('pageKind');
+		} finally {
+			await client.close();
+		}
+	});
+});
+
 describe('createServer change publishing', () => {
 	it('does not publish during construction', async () => {
 		const publisher = { toolsChanged: vi.fn(), resourcesChanged: vi.fn() };

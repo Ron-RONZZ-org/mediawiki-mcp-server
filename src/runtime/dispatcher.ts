@@ -30,7 +30,7 @@ type WikiBound = Omit<ToolContext, keyof SharedContext>;
 export function dispatch<TSchema extends ZodRawShape, TCtx extends SharedContext = ToolContext>(
 	tool: Tool<TSchema, TCtx>,
 	ctx: SharedContext & Omit<TCtx, keyof WikiBound>,
-): (args: z.infer<z.ZodObject<TSchema>>) => Promise<CallToolResult> {
+): (args: Record<string, unknown>) => Promise<CallToolResult> {
 	return async (args) => {
 		let resolved: CallWiki | undefined;
 		if (isWikiScoped(tool)) {
@@ -109,7 +109,7 @@ function contextFor<TCtx extends SharedContext>(
 async function runDispatchInner<TSchema extends ZodRawShape, TCtx extends SharedContext>(
 	tool: Tool<TSchema, TCtx>,
 	ctx: TCtx,
-	args: z.infer<z.ZodObject<TSchema>>,
+	args: Record<string, unknown>,
 	resolvedKey?: string,
 ): Promise<CallToolResult> {
 	const started = monotonicNow();
@@ -123,7 +123,8 @@ async function runDispatchInner<TSchema extends ZodRawShape, TCtx extends Shared
 		// OAuth login does not spend the budget before the tool runs.
 		result = await withRequestFields(
 			{ deadline: callDeadline(WIKI_CALL_TIMEOUT_MS, 'calling') },
-			() => tool.handle(args, ctx),
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the SDK validated args against the registered schema (dynamic contract fields included)
+			() => tool.handle(args as z.infer<z.ZodObject<TSchema>>, ctx),
 		);
 		if (result.isError) {
 			const first = result.content[0];
@@ -198,7 +199,8 @@ async function runDispatchInner<TSchema extends ZodRawShape, TCtx extends Shared
 	emitToolCall(ctx.metrics, {
 		toolName: tool.name,
 		target: tool.target,
-		args,
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- target reads only identifier fields from the args
+		args: args as z.infer<z.ZodObject<TSchema>>,
 		started,
 		result,
 		outcome,

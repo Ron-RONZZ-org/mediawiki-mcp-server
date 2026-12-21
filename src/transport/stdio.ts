@@ -8,6 +8,10 @@ import { createSharedContext } from '../runtime/createContext.ts';
 import { registerShutdownHandlers } from '../runtime/shutdown.ts';
 import { loadConfigFromFile } from '../config/loadConfig.ts';
 import { createAppState } from '../wikis/state.ts';
+import {
+	initFieldContractCache,
+	primeFieldContracts,
+} from '../tools/extensions/embeddable-content/fieldContract.ts';
 import { readAuthPolicy } from '../runtime/authShape.ts';
 import { StdioSignIn } from '../auth/stdioSignIn.ts';
 import { readMetrics } from '../runtime/metrics.ts';
@@ -32,6 +36,13 @@ async function main(): Promise<void> {
 		auth,
 		metrics: readMetrics(process.env, 'stdio'),
 	});
+
+	// The field-contract cache is disk-backed: startup fails when its directory
+	// is not writable, and the last-known-good contracts are available before
+	// the first tools/list. A live refresh runs now, bounded so an unreachable
+	// wiki cannot hold the stdio connection hostage.
+	initFieldContractCache();
+	await primeFieldContracts(ctx);
 
 	// serveStdio owns the connection: the opening exchange pins the era, one
 	// instance from the factory serves the connection's lifetime, and on a

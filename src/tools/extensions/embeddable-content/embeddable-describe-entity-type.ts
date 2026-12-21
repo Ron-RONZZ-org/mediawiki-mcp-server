@@ -3,6 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
 import { resolveVocabulary } from './embeddableVocabulary.ts';
+import { ensureContract } from './fieldContract.ts';
 
 interface SourceFieldContract {
 	classes: {
@@ -179,6 +180,28 @@ export const embeddableDescribeEntityType: Tool<typeof inputSchema> = {
 	target: (a) => a.kind ?? 'all',
 	async handle({ kind }, ctx: ToolContext): Promise<CallToolResult> {
 		const { vocabulary, missing } = await resolveVocabulary(ctx);
+		const contractResult = await ensureContract(ctx);
+		const fieldContract = contractResult.ok
+			? {
+					status: contractResult.entry.status,
+					hash: contractResult.entry.hash,
+					fetchedAt: new Date(contractResult.entry.fetchedAt).toISOString(),
+					...(contractResult.entry.quarantinedFields.size > 0
+						? {
+								quarantinedFields: [...contractResult.entry.quarantinedFields.entries()].map(
+									([field, reason]) => `${field}: ${reason}`,
+								),
+							}
+						: {}),
+					...(contractResult.entry.unsupportedHooks.size > 0
+						? {
+								unsupportedHooks: [...contractResult.entry.unsupportedHooks.entries()].map(
+									([field, hook]) => `${field}: ${hook}`,
+								),
+							}
+						: {}),
+				}
+			: { status: 'unknown', error: contractResult.message };
 
 		// Both add-flow sections are served by the wiki's own fields
 		// endpoints — the field contracts (SourceFieldMap, SpecialContentFieldMap)
@@ -227,6 +250,7 @@ export const embeddableDescribeEntityType: Tool<typeof inputSchema> = {
 		const semanticPropertyIds = semanticEntity?.propertyIds;
 
 		return ctx.format.ok({
+			fieldContract,
 			propertyIds: {
 				instanceOf: sourcePropertyIds?.instanceOf ?? vocabulary.instanceOf,
 				payloadProperties: contentPropertyIds?.payloadProperties ?? vocabulary.payloadProperties,

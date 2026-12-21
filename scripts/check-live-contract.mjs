@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-// Compares the pinned EmbeddableContent field contract against a live wiki's
-// discovery endpoints. The contract is vendored from the ronzz-wikibase repo,
-// so this is the cross-repo drift guard the local `gen:field-contract` cannot
-// provide: a wiki class/field added after the last contract refresh fails here
-// before a model sees a class the add tool cannot accept.
+// Compares the pinned EmbeddableContent field contract fixture against a live
+// wiki's action=embeddable-contract. The running MCP server fetches the live
+// contract itself, so this is only the cross-repo drift guard: a wiki that
+// emits a different contract than the committed fixture is reported here.
 //
 // Usage:
 //   WIKI_URL=https://librescience.org node scripts/check-live-contract.mjs
 //
-// Exit codes: 0 = no drift, 1 = drift or a request failure.
+// Exit codes: 0 = match, 1 = drift or a request failure.
 
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,118 +19,65 @@ const contractPath = join(
 	'..',
 	'src/tools/extensions/embeddable-content/contract/field-contract.json',
 );
-const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
+const fixture = JSON.parse(readFileSync(contractPath, 'utf8'));
 
-const ENDPOINTS = {
-	'citation-source': { action: 'addsource-fields', key: 'sourcefields', group: 'classes' },
-	'semantic-entity': { action: 'addsemanticentity-fields', key: 'semanticfields', group: 'kinds' },
-	'special-content': { action: 'addspecialcontent-fields', key: 'contentfields', group: 'kinds' },
-};
-
-const problems = [];
-
-function fail(message) {
-	problems.push(message);
+const url = `${WIKI}/api.php?action=embeddable-contract&format=json&formatversion=2`;
+let response;
+try {
+	response = await fetch(url, { headers: { accept: 'application/json' } });
+} catch (error) {
+	console.error(`Request failed (${url}): ${error.message}`);
+	process.exit(1);
+}
+if (!response.ok) {
+	console.error(`HTTP ${response.status} from ${url}`);
+	process.exit(1);
+}
+const body = await response.json();
+const payload = body?.embeddablecontract;
+if (payload === undefined || payload.contract === undefined) {
+	console.error(`The wiki did not answer action=embeddable-contract (${url}).`);
+	process.exit(1);
 }
 
-function asMap(entries, keyName) {
-	const map = new Map();
-	for (const entry of entries) {
-		const key = entry[keyName];
-		if (typeof key === 'string') {
-			map.set(key, entry);
-		}
+function differences(expected, actual, path = '') {
+	const out = [];
+	if (JSON.stringify(expected) === JSON.stringify(actual)) {
+		return out;
 	}
-	return map;
-}
-
-function compareSets(label, pinned, live) {
-	const pinnedSet = new Set(pinned);
-	const liveSet = new Set(live);
-	const missing = [...liveSet].filter((value) => !pinnedSet.has(value));
-	const extra = [...pinnedSet].filter((value) => !liveSet.has(value));
-	if (missing.length > 0) {
-		fail(`${label}: live-only values not in the pinned contract: ${missing.join(', ')}`);
-	}
-	if (extra.length > 0) {
-		fail(`${label}: pinned-only values absent from the live wiki: ${extra.join(', ')}`);
-	}
-}
-
-async function fetchGroup(flow) {
-	const { action, key, group } = ENDPOINTS[flow];
-	const url = `${WIKI}/api.php?action=${action}&format=json&formatversion=2`;
-	let response;
-	try {
-		response = await fetch(url, { headers: { accept: 'application/json' } });
-	} catch (error) {
-		fail(`${flow}: request failed (${url}): ${error.message}`);
-		return null;
-	}
-	if (!response.ok) {
-		fail(`${flow}: HTTP ${response.status} from ${url}`);
-		return null;
-	}
-	const body = await response.json();
-	const entries = body?.[key]?.[group];
-	if (!Array.isArray(entries)) {
-		fail(`${flow}: ${key}.${group} missing from ${url}`);
-		return null;
-	}
-	return asMap(entries, group === 'classes' ? 'classKey' : 'kind');
-}
-
-const checked = [];
-
-for (const [flow, node] of Object.entries(contract.flows)) {
-	// Not every contract flow has a live discovery endpoint on the wiki
-	// (the animation field contract is pinned by the animation tools, with no
-	// action=*-fields sibling). Skip it instead of crashing on
-	// ENDPOINTS[flow] being undefined.
-	if (!Object.hasOwn(ENDPOINTS, flow)) {
-		console.log(`[skip] ${flow}: no live discovery endpoint mapping`);
-		continue;
-	}
-	const pinned = node.kinds ?? node.classes ?? {};
-	const live = await fetchGroup(flow);
-	if (live === null) {
-		continue;
-	}
-	checked.push(flow);
-	compareSets(`${flow} keys`, Object.keys(pinned), [...live.keys()]);
-	for (const [name, entry] of Object.entries(pinned)) {
-		const liveEntry = live.get(name);
-		if (liveEntry === undefined) {
-			continue;
-		}
-		compareSets(`${flow}/${name} fields`, entry.fields ?? [], liveEntry.fields ?? []);
-		compareSets(
-			`${flow}/${name} requiredOnCreate`,
-			entry.requiredOnCreate ?? [],
-			liveEntry.requiredOnCreate ?? [],
+	if (
+		typeof expected !== 'object' ||
+		expected === null ||
+		typeof actual !== 'object' ||
+		actual === null ||
+		Array.isArray(expected) !== Array.isArray(actual)
+	) {
+		out.push(
+			`${path || '(root)'}: fixture=${JSON.stringify(expected)} live=${JSON.stringify(actual)}`,
 		);
-		if (Array.isArray(entry.requiredAnyOf)) {
-			const canonical = (row) => [...row].sort((a, b) => a.localeCompare(b)).join('|');
-			const pinnedAny = (entry.requiredAnyOf ?? [])
-				.map(canonical)
-				.sort((a, b) => a.localeCompare(b));
-			const liveAny = (liveEntry.requiredAnyOf ?? [])
-				.map(canonical)
-				.sort((a, b) => a.localeCompare(b));
-			compareSets(`${flow}/${name} requiredAnyOf`, pinnedAny, liveAny);
+		return out;
+	}
+	const keys = new Set([...Object.keys(expected), ...Object.keys(actual)]);
+	for (const key of keys) {
+		const child = path === '' ? key : `${path}.${key}`;
+		if (!(key in expected)) {
+			out.push(`${child}: live-only`);
+		} else if (!(key in actual)) {
+			out.push(`${child}: fixture-only`);
+		} else {
+			out.push(...differences(expected[key], actual[key], child));
 		}
 	}
+	return out;
 }
 
+const problems = differences(fixture, payload.contract);
 if (problems.length > 0) {
 	console.error(`Contract drift against ${WIKI}:`);
 	for (const problem of problems) {
 		console.error(`  - ${problem}`);
 	}
-	console.error(
-		'\nRefresh the pinned contract from ronzz-wikibase, then run `npm run gen:field-contract`.',
-	);
+	console.error('\nRefresh the fixture from ronzz-wikibase (see contract/README.md).');
 	process.exit(1);
 }
-
-console.log(`Contract matches ${WIKI}: ${checked.join(', ')}.`);
+console.log(`Contract matches ${WIKI} (hash ${payload.hash}).`);
