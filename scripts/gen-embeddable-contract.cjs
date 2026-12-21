@@ -111,6 +111,12 @@ if (!animationFlow?.clearableFields) {
 	throw new Error('contract flow "animation" carries no clearableFields');
 }
 const animationClearable = tsArray(animationFlow.clearableFields);
+const lego = fieldTable('LEGO', 'lego');
+const legoFlow = contract.flows.lego;
+if (!legoFlow?.clearableFields) {
+	throw new Error('contract flow "lego" carries no clearableFields');
+}
+const legoClearable = tsArray(legoFlow.clearableFields);
 
 const output = `// AUTO-GENERATED — do not edit by hand.
 //
@@ -145,6 +151,11 @@ ${animation}
 
 export const ANIMATION_CLEARABLE_FIELDS = ${animationClearable} as const;
 export type AnimationClearableField = (typeof ANIMATION_CLEARABLE_FIELDS)[number];
+
+${lego}
+
+export const LEGO_CLEARABLE_FIELDS = ${legoClearable} as const;
+export type LegoClearableField = (typeof LEGO_CLEARABLE_FIELDS)[number];
 `;
 
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
