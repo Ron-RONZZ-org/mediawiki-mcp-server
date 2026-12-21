@@ -20,6 +20,12 @@ const FIELD_VALIDATORS = {
 	designer: z.string().optional().describe('Comma/semicolon-separated designer item IDs.'),
 	pieces: z.string().regex(/^\d+$/).optional(),
 	brickSystem: z.string().optional(),
+	intendedAge: z
+		.string()
+		.max(100)
+		.optional()
+		.describe('Intended age for building the set, e.g. "8+".'),
+	setNumber: z.string().max(100).optional().describe('The set number, e.g. "10300".'),
 	modelFile: z.string().regex(ITEM_OR_EMPTY, 'An item ID').optional(),
 	designPackage: z.string().regex(ITEM_OR_EMPTY, 'An item ID').optional(),
 	image: z.string().optional(),

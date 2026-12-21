@@ -27,6 +27,12 @@ const FIELD_VALIDATORS = {
 		.optional()
 		.describe('Number of pieces.'),
 	brickSystem: z.string().optional().describe('Brick/construction system text.'),
+	intendedAge: z
+		.string()
+		.max(100)
+		.optional()
+		.describe('Intended age for building the set, e.g. "8+".'),
+	setNumber: z.string().max(100).optional().describe('The set number, e.g. "10300".'),
 	modelFile: z
 		.string()
 		.regex(ITEM_OR_EMPTY, 'An item ID')
@@ -118,7 +124,7 @@ async function uploadIfGiven(
 export const legoPublish: Tool<typeof inputSchema> = {
 	name: 'lego-publish',
 	description:
-		'Publishes a LEGO set on a wiki with the Lego extension: creates or reuses the LEGO-set item, writes the Lego:<page> page and the complete HTML manual at Lego:<page>/manual (`manual`), attaches the facts (designer, pieces, brickSystem, modelFile, designPackage, image, license, licenseInfo, year, sourceUrl), links the manual access entries (HTML URL + optional PDF access file), and optionally uploads local model/package/render/manual-PDF files with their File: items first. Use lego-manual-update for existing pages.',
+		'Publishes a LEGO set on a wiki with the Lego extension: creates or reuses the LEGO-set item, writes the Lego:<page> page and the complete HTML manual at Lego:<page>/manual (`manual`), attaches the facts (designer, pieces, brickSystem, intendedAge, setNumber, modelFile, designPackage, image, license, licenseInfo, year, sourceUrl), links the manual access entries (HTML URL + optional PDF access file), and optionally uploads local model/package/render/manual-PDF files with their File: items first. Use lego-manual-update for existing pages.',
 	inputSchema,
 	annotations: {
 		title: 'Publish LEGO set',
