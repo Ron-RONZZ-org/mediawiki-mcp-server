@@ -164,6 +164,11 @@ const FIELD_VALIDATORS = {
 		.optional()
 		.describe('Number of pieces (lego-set), a non-negative whole number as text.'),
 	brickSystem: z.string().optional().describe('Brick/construction system text (lego-set).'),
+	intendedAge: z
+		.string()
+		.optional()
+		.describe('Intended age for building the set, e.g. "8+" (lego-set).'),
+	setNumber: z.string().optional().describe('The set number, e.g. "10300" (lego-set).'),
 	modelFile: z
 		.string()
 		.regex(ITEM_ID, 'An item ID, such as Q42')
