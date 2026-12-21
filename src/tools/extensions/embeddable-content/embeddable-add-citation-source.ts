@@ -1,9 +1,14 @@
-import { z, type ZodTypeAny } from 'zod';
+import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
-import { SOURCE_CLASS_KEYS, SOURCE_FIELD_NAMES } from './generated/fieldContract.ts';
-import { ITEM_ID } from './embeddableWrite.ts';
+import { ITEM_ID, argString } from './embeddableWrite.ts';
+import {
+	buildAddToolJsonSchema,
+	ensureContract,
+	prepareContractFields,
+	validateCreateFields,
+} from './fieldContract.ts';
 import { UploadValidationError } from '../../../wikis/uploadDirs.ts';
 import { fetchLabels, resolveLanguage } from '../wikibase/wikibaseApi.ts';
 import {
@@ -14,224 +19,26 @@ import {
 	unresolvedWriteResult,
 } from './embeddableAddOutcome.ts';
 
-// The class's field set is generated from the wiki's canonical contract
-// (generated/fieldContract.ts); `satisfies` forces this validator table to
-// cover every contract field exactly — a field added on the wiki and
-// re-emitted fails compilation here until it is exposed or explicitly
-// excluded in scripts/gen-embeddable-contract.cjs. The classKey enum and the
-// forwarded field list grow automatically with the contract.
-const FIELD_VALIDATORS = {
-	title: z
-		.string()
-		.min(1)
-		.max(250)
-		.optional()
-		.describe("The work's title; becomes the item label. Required when creating."),
-	description: z
-		.string()
-		.max(2000)
-		.optional()
-		.describe("A short description; becomes the item's English description."),
-	abstract: z
-		.string()
-		.optional()
-		.describe(
-			"The scholarly article's abstract; written as the == Abstract == section of the classic Source: page on create. Page prose, not an item statement.",
-		),
-	bookSummary: z
-		.string()
-		.optional()
-		.describe(
-			"A book's summary; written as the == Summary == section of the classic Source: page on create. The API field is bookSummary because summary is the edit-summary parameter. Page prose, not an item statement.",
-		),
-	language: z
-		.string()
-		.regex(
-			/^([a-z]{2,8}(?:-[a-z0-9]{2,8})*|Other)$/i,
-			'An ISO 639 language code (such as fr or en), or the literal "Other" (paired with otherLanguage)',
-		)
-		.optional()
-		.describe(
-			'The primary source language as an ISO 639 code (e.g. fr), or the literal "Other" paired with otherLanguage. Stored as a language statement (citable metadata); the item label and description term language is the separate labelLanguage field.',
-		),
-	additionalLanguages: z
-		.string()
-		.optional()
-		.describe(
-			'Comma/semicolon-separated additional ISO 639 language codes for a source available in several languages; the wiki writes one language statement per code.',
-		),
-	otherLanguage: z
-		.string()
-		.max(100)
-		.optional()
-		.describe(
-			'The free-text language used when language is "Other" (a language outside the ISO 639 list); stored verbatim as the language statement.',
-		),
-	labelLanguage: z
-		.string()
-		.regex(/^[a-z]{2,8}(?:-[a-z0-9]{2,8})*$/i, 'A BCP-47 language code, such as en or fr')
-		.optional()
-		.describe(
-			'The language the item label and description are stored in (default en). Independent of the source language(s).',
-		),
-	authors: z
-		.string()
-		.optional()
-		.describe(
-			"Comma/semicolon-separated item IDs of the authors or creators (agent-class items, e.g. Q6 person items). At least one is required when creating, except for book-excerpt, which copies the parent book's authors when left blank. Prefer authorNames for a pasted author list.",
-		),
-	publisher: z
-		.string()
-		.regex(ITEM_ID, 'An item ID, such as Q42')
-		.optional()
-		.describe(
-			'The publisher, as an item ID (entity-only on this flow). Accepted for book and scholarly-article.',
-		),
-	journal: z
-		.string()
-		.regex(ITEM_ID, 'An item ID, such as Q42')
-		.optional()
-		.describe('The journal, as an item ID (entity-only). Accepted for scholarly-article only.'),
-	volume: z
-		.string()
-		.optional()
-		.describe('Volume (scholarly-article, magazine-article, book-excerpt).'),
-	issue: z.string().optional().describe('Issue (scholarly-article, magazine-article).'),
-	pages: z
-		.string()
-		.optional()
-		.describe(
-			'Page range or count (book, scholarly-article, newspaper-article, magazine-article, conference-paper).',
-		),
-	chapters: z.string().optional().describe('Chapter count or range (book-excerpt only).'),
-	year: z
-		.string()
-		.regex(/^\d{4}$/, 'A four-digit year, such as 1843')
-		.optional()
-		.describe(
-			'Publication or creation year; stored on the date property at year precision. Omitted on website (dynamic).',
-		),
-	isbn: z.string().optional().describe('ISBN-13 (book only).'),
-	doi: z.string().optional().describe('DOI (scholarly-article, conference-paper).'),
-	wikidataId: z
-		.string()
-		.optional()
-		.describe(
-			'The corresponding Wikidata entity ID, e.g. Q571, stored as a Wikidata ID statement.',
-		),
-	openalexWorkId: z
-		.string()
-		.optional()
-		.describe('OpenAlex Work ID, stored bare (scholarly-article, conference-paper).'),
-	pubmedId: z.string().optional().describe('PubMed ID (scholarly-article).'),
-	url: z
-		.string()
-		.optional()
-		.describe(
-			"The work's URL (website, webpage, video, youtube-channel, youtube-video and the document classes).",
-		),
-	duration: z
-		.string()
-		.optional()
-		.describe(
-			'Runtime as MM:SS or HH:MM:SS, stored as whole seconds (song, film, video, youtube-video).',
-		),
-	youtubeChannelId: z.string().optional().describe('The channel ID, e.g. UC… (youtube-channel).'),
-	youtubeVideoId: z.string().optional().describe('The video ID (youtube-video).'),
-	accessUrl: z
-		.string()
-		.optional()
-		.describe('A non-direct access URL for the work (the classes that expose an access field).'),
-	accessFile: z
-		.object({
-			filepath: z
-				.string()
-				.min(1)
-				.describe(
-					'Path of the file inside an allowed upload directory — e.g. a chat attachment path from list_chat_files (the OWUI store path the writer mounts read-only).',
-				),
-			internal: z
-				.boolean()
-				.optional()
-				.describe(
-					'Internal use only (default true): gates the bytes to logged-in readers and records "All rights reserved". Set false only for a public-domain/open-licensed copy AND pass license.',
-				),
-			license: z
-				.string()
-				.regex(ITEM_ID, 'An item ID, such as Q42')
-				.optional()
-				.describe('Licence item id; required when internal is false.'),
-			language: z
-				.string()
-				.optional()
-				.describe('BCP-47 language of this access copy (defaults to the source language).'),
-			description: z.string().max(2000).optional().describe('File page description.'),
-		})
-		.optional()
-		.describe(
-			'Attach ONE file as the source access file (the Special:AddSource access editor). The bytes are uploaded through the wiki action=accessupload (the server names the file from the source label and sets the internal-use marker), then the access-file item and the has access file statement are written. Internal use is the default; a public file requires a licence Q-id. Idempotent: an already-linked file is a no-op (alreadyLinked). When the upload succeeds but the attach fails, the result is marked partial with the File: title.',
-		),
-	parent: z
-		.string()
-		.optional()
-		.describe(
-			'One or more parent-class items, comma-separated, written as part of statements: the website for a webpage, the channel for a youtube-video, the book for a book-excerpt, the legislation for a legal-provision. Required when creating those classes; each must be an existing item of the parent class.',
-		),
-	court: z
-		.string()
-		.regex(ITEM_ID, 'An item ID, such as Q42')
-		.optional()
-		.describe('The court, as an item ID (legal-case).'),
-	territorialJurisdiction: z
-		.string()
-		.optional()
-		.describe(
-			'Comma-separated OpenStreetMap ids (node|way|relation/<id>) for the territorial jurisdiction (the legal texts). Multi-value — the wiki writes one statement per id.',
-		),
-	territorialJurisdictionLabel: z
-		.string()
-		.optional()
-		.describe(
-			'A JSON object mapping each territorialJurisdiction id to its human-readable label (the hidden label sibling of the jurisdiction combobox).',
-		),
-	caseNumber: z.string().optional().describe('The case number (legal-case).'),
-	patentNumber: z.string().optional().describe('The patent number (patent).'),
-	reportNumber: z.string().optional().describe('The report number (report, document).'),
-	legislationNumber: z.string().optional().describe('The legislation number (legislation, bill).'),
-	international: z
-		.string()
-		.optional()
-		.describe(
-			"A marker (value 'yes') for an international legal text (legal-case, legislation, bill, treaty); it replaces the territorial jurisdiction.",
-		),
-	referenceCode: z
-		.string()
-		.max(250)
-		.optional()
-		.describe(
-			'The provision\'s identifier within its legislation, e.g. "Article 5" or "§ 3" (legal-provision only). Required when creating a legal-provision.',
-		),
-	content: z
-		.string()
-		.optional()
-		.describe(
-			'The clause text of a legal-provision (monolingual; its language is INHERITED from the parent legislation). Required when creating a legal-provision.',
-		),
-	translations: z
-		.array(z.object({ language: z.string(), content: z.string() }))
-		.optional()
-		.describe(
-			'Added translations of a legal-provision, one {language, content} row per language (the AddQuotation shape). The original clause stays in content; each row is stored as a monolingual translation claim.',
-		),
-} satisfies Record<(typeof SOURCE_FIELD_NAMES)[number], ZodTypeAny>;
+interface AccessFileInput {
+	filepath?: string;
+	internal?: boolean;
+	license?: string;
+	language?: string;
+	description?: string;
+}
+
+// The class's fields are NOT declared here: the tool's JSON Schema is built
+// from the wiki's live field contract (action=embeddable-contract), so a field
+// or class added on the wiki appears without an MCP release. Only the static
+// control arguments live in the zod core shape below.
 
 const inputSchema = {
 	classKey: z
-		.enum(SOURCE_CLASS_KEYS)
+		.string()
+		.min(1)
 		.describe(
 			'The kind of work, matching the Special:AddSource class picker (book, scholarly-article, website, webpage, song, film, video, youtube-channel, youtube-video, book-excerpt, and the Zotero/CSL-aligned classes: newspaper/magazine article, conference paper, report, document, thesis, manuscript, patent, legal case, legislation, bill, treaty, interview, map, presentation, dataset, text, legal provision). Child classes (webpage, youtube-video, book-excerpt, legal-provision) require their parent class item via parent.',
 		),
-	...FIELD_VALIDATORS,
 	authorNames: z
 		.string()
 		.max(2000)
@@ -301,11 +108,26 @@ const inputSchema = {
 	comment: z.string().optional().describe('Edit summary, appended to the generated one.'),
 } as const;
 
+const CONTROL_FIELDS = [
+	'classKey',
+	'authorNames',
+	'authorNameFormat',
+	'authorDecisions',
+	'authorDetails',
+	'authorUpdateExisting',
+	'qid',
+	'confirmDuplicate',
+	'collisionAction',
+	'comment',
+] as const;
+
 export const embeddableAddCitationSource: Tool<typeof inputSchema> = {
 	name: 'embeddable-add-citation-source',
 	description:
-		"Creates or updates a citable work item on a wiki with the EmbeddableContent extension, mirroring the Special:AddSource flow, and returns the item ID and latest revision. Requires the edit right. The item is classified under the classKey's class and carries the class's fields as statements — authors as attributed to statements (at least one, as item IDs), publisher and journal as item values, year on the date property at year precision, duration as whole seconds.\n\nThe item is created by the wiki's own AddSource service (action=addsource), so validation, statement building and the classic Source: page + sitelink are identical to the form. `abstract` (scholarly-article) and `bookSummary` (book) are page prose: they become the `== Abstract ==` / `== Summary ==` section of the created Source: page, not item statements (the form's systematic content step). a class that does not expose a field rejects it, and the child classes require a parent of the right class. A book-excerpt with blank year or authors copies them from the parent book. A create that matches an existing item (the same authority id or URL, or a highly similar class-filtered label) is refused by the wiki's duplication guard, which returns the existing item instead of creating — cite or update that item, or set confirmDuplicate to force the create. A create whose label exactly matches an item whose sitelink points at another page returns a collision instead: choose collisionAction=reuse|delete|duplicate. When the wiki's response is lost and no item comes back, the tool checks whether an item with the submitted title exists and reports the outcome before you retry.\n\nAuthor names: pass authorNames (a pasted author list) without authorDecisions and the tool returns the batch resolution (parsed names + every local Person candidate) with authorConfirmationRequired=1 and writes NOTHING. Confirm each name and call the tool again with authorDecisions (and optional authorDetails) to create/reuse/update the Person items and the Source in one write. A match is never auto-accepted — common names such as John Smith are ambiguous. authorDetails supplies Person fields keyed by index or original name; authorUpdateExisting=true also updates the details of reused Persons. A group-of-humans author whose label is a person-name list is rejected unless it is declared explicitly as a collective with ORG:.\n\nAccess file: pass accessFile (filepath + internal/license) and the tool attaches ONE file as the source access file. The bytes are uploaded through the wiki's action=accessupload (the file is named from the source label, the File: page text and the internal-use marker are written server-side), then the access-file item and the has access file statement are attached in a follow-up call. Internal use is the default and records \"All rights reserved\"; a public file requires a licence Q-id. The attach is idempotent (alreadyLinked) and never touches the other access entries; if the upload succeeds but the attach fails the result is marked partial with the File: title — report it, do not retry blindly. Get filepath from list_chat_files for a user-supplied attachment.\n\nSet qid to update an existing item instead: statements on the fields you provide are replaced, blank fields keep the existing statements, and the class is never changed. For the field table, property IDs and a ready-to-submit example, call embeddable-describe-entity-type first. Cite the created item on pages with {{#cite:Qxx}} (see the wiki's Help:Contributing/citations).",
+		"Creates or updates a citable work item on a wiki with the EmbeddableContent extension, mirroring the Special:AddSource flow, and returns the item ID and latest revision. Requires the edit right. The item is classified under the classKey's class and carries the class's fields as statements — authors as attributed to statements (item IDs), publisher and journal as item values, year on the date property at year precision, duration as whole seconds.\n\nThe item is created by the wiki's own AddSource service (action=addsource), so validation, statement building and the classic Source: page + sitelink are identical to the form. `abstract` (scholarly-article) and `bookSummary` (book) are page prose: they become the `== Abstract ==` / `== Summary ==` section of the created Source: page, not item statements (the form's systematic content step). a class that does not expose a field rejects it, and the child classes require a parent of the right class. A book-excerpt with blank year or authors copies them from the parent book. A create that matches an existing item (the same authority id or URL, or a highly similar class-filtered label) is refused by the wiki's duplication guard, which returns the existing item instead of creating — cite or update that item, or set confirmDuplicate to force the create. A create whose label exactly matches an item whose sitelink points at another page returns a collision instead: choose collisionAction=reuse|delete|duplicate. When the wiki's response is lost and no item comes back, the tool checks whether an item with the submitted title exists and reports the outcome before you retry.\n\nAuthor names: pass authorNames (a pasted author list) without authorDecisions and the tool returns the batch resolution (parsed names + every local Person candidate) with authorConfirmationRequired=1 and writes NOTHING. Confirm each name and call the tool again with authorDecisions (and optional authorDetails) to create/reuse/update the Person items and the Source in one write. A match is never auto-accepted — common names such as John Smith are ambiguous. authorDetails supplies Person fields keyed by index or original name; authorUpdateExisting=true also updates the details of reused Persons. A group-of-humans author whose label is a person-name list is rejected unless it is declared explicitly as a collective with ORG:.\n\nAccess file: pass accessFile (filepath + internal/license) and the tool attaches ONE file as the source access file. The bytes are uploaded through the wiki's action=accessupload (the file is named from the source label, the File: page text and the internal-use marker are written server-side), then the access-file item and the has access file statement are attached in a follow-up call. Internal use is the default and records \"All rights reserved\"; a public file requires a licence Q-id. The attach is idempotent (alreadyLinked) and never touches the other access entries; if the upload succeeds but the attach fails the result is marked partial with the File: title — report it, do not retry blindly. Get filepath from list_chat_files for a user-supplied attachment.\n\nSet qid to update an existing item instead: statements on the fields you provide are replaced, blank fields keep the existing statements, and the class is never changed. For the field table, property IDs and a ready-to-submit example, call embeddable-describe-entity-type first. Cite the created item on pages with {{#cite:Qxx}} (see the wiki's Help:Contributing/citations).",
 	inputSchema,
+	jsonSchema: () =>
+		buildAddToolJsonSchema('citation-source', inputSchema, { kindField: 'classKey' }),
 	annotations: {
 		title: 'Add citation source',
 		readOnlyHint: false,
@@ -314,14 +136,41 @@ export const embeddableAddCitationSource: Tool<typeof inputSchema> = {
 		openWorldHint: true,
 	},
 	failureVerb: 'add citation source',
-	target: (a) => a.qid ?? a.title ?? a.classKey,
+	target: (a) => a.qid ?? argString(a, 'title') ?? a.classKey,
 
 	async handle(args, ctx: ToolContext): Promise<CallToolResult> {
 		const mwn = await ctx.mwn();
+		const resolvedContract = await ensureContract(ctx);
+		if (!resolvedContract.ok) {
+			return ctx.format.error('upstream_failure', resolvedContract.message);
+		}
+		const { entry } = resolvedContract;
+		const record = args as unknown as Record<string, unknown>;
+		const classKey = typeof record.classKey === 'string' ? record.classKey : '';
+		const title = argString(args, 'title');
 
+		if (args.qid === undefined) {
+			const missing = validateCreateFields(entry, 'citation-source', classKey, record);
+			if (missing !== undefined) {
+				return ctx.format.invalidInput(missing);
+			}
+		}
+
+		// Contract fields are forwarded verbatim (the wiki validates). The
+		// contract's upload-access-file hook stashes the accessFile object for
+		// the upload pipeline below instead of serialising it as a param.
+		const prepared = await prepareContractFields(ctx, entry, 'citation-source', record, {
+			controlFields: CONTROL_FIELDS,
+		});
+		if (!prepared.ok) {
+			return ctx.format.invalidInput(prepared.message);
+		}
+		const uploadedField = prepared.prepared.upload;
 		// The optional access file: validate the request before any write, so a
 		// bad path or a public file without a licence never creates a source.
-		const accessFile = args.accessFile;
+		const accessFile =
+			uploadedField === undefined ? undefined : (uploadedField.value as AccessFileInput);
+		const accessFilePath = accessFile?.filepath;
 		let resolvedPath: string | undefined;
 		if (accessFile !== undefined) {
 			if (accessFile.internal === false && accessFile.license === undefined) {
@@ -329,8 +178,11 @@ export const embeddableAddCitationSource: Tool<typeof inputSchema> = {
 					'a public access file needs a license item id (set internal: true for an internal-use copy).',
 				);
 			}
+			if (accessFilePath === undefined || accessFilePath === '') {
+				return ctx.format.invalidInput('accessFile needs a filepath.');
+			}
 			try {
-				resolvedPath = await ctx.uploadDirs.resolve(accessFile.filepath);
+				resolvedPath = await ctx.uploadDirs.resolve(accessFilePath);
 			} catch (error) {
 				if (error instanceof UploadValidationError) {
 					return ctx.format.invalidInput(`Failed to add the access file: ${error.message}`);
@@ -343,37 +195,11 @@ export const embeddableAddCitationSource: Tool<typeof inputSchema> = {
 		// the flow: field exposure, validation, statement building, the
 		// classic Source: page and the sitelink all live there. This tool
 		// only marshals the arguments and renders the result.
-		const params: Record<string, string> = { action: 'addsource', class: args.classKey };
-		for (const field of SOURCE_FIELD_NAMES) {
-			const value = args[field];
-			if (value === undefined || value === '') {
-				continue;
-			}
-			// The law translations ride as a JSON array string (the wiki's
-			// action=addsource contract); the other fields are strings.
-			if (field === 'translations' && Array.isArray(value)) {
-				params[field] = JSON.stringify(value);
-				continue;
-			}
-			if (typeof value === 'string') {
-				params[field] = value;
-			}
-		}
-		if (args.authorNames !== undefined && args.authorNames !== '') {
-			params.authorNames = args.authorNames;
-		}
-		if (args.authorNameFormat !== undefined) {
-			params.authorNameFormat = args.authorNameFormat;
-		}
-		if (args.authorDecisions !== undefined) {
-			params.authorDecisions = JSON.stringify(args.authorDecisions);
-		}
-		if (args.authorDetails !== undefined) {
-			params.authorDetails = JSON.stringify(args.authorDetails);
-		}
-		if (args.authorUpdateExisting === true) {
-			params.authorUpdateExisting = '1';
-		}
+		const params: Record<string, string> = {
+			action: 'addsource',
+			class: classKey,
+			...prepared.prepared.params,
+		};
 		if (args.qid !== undefined) {
 			params.qid = args.qid.toUpperCase();
 		}
@@ -448,7 +274,7 @@ export const embeddableAddCitationSource: Tool<typeof inputSchema> = {
 			return unresolvedWriteResult(ctx, {
 				noun: 'citation source',
 				mode: args.qid === undefined ? 'create' : 'update',
-				label: args.title,
+				label: title,
 				qid: args.qid?.toUpperCase(),
 			});
 		}
@@ -471,7 +297,7 @@ export const embeddableAddCitationSource: Tool<typeof inputSchema> = {
 		// stored term.
 		let label = typeof source.label === 'string' ? source.label : '';
 		if (label === '') {
-			label = args.title ?? '';
+			label = title ?? '';
 		}
 		if (label === '') {
 			try {
@@ -513,7 +339,7 @@ export const embeddableAddCitationSource: Tool<typeof inputSchema> = {
 		try {
 			const attachResponse = (await ctx.edit.submit(mwn, {
 				action: 'addsource',
-				class: args.classKey,
+				class: classKey,
 				qid: source.entityId,
 				accessFile: JSON.stringify({
 					fileTitle: uploaded.fileTitle,

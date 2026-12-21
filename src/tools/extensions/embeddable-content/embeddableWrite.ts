@@ -2,6 +2,15 @@ import type { Mwn } from 'mwn';
 import type { ToolContext } from '../../../runtime/context.ts';
 import { formatEditComment } from '../../../wikis/utils.ts';
 
+/** Reads a string argument from a tool's (partly dynamic) argument object. */
+export function argString(args: unknown, key: string): string | undefined {
+	if (typeof args !== 'object' || args === null) {
+		return undefined;
+	}
+	const value = (args as Record<string, unknown>)[key];
+	return typeof value === 'string' ? value : undefined;
+}
+
 /** Item IDs the Add* flows accept in entity fields: Q42, not P42 or a name. */
 export const ITEM_ID = /^[Qq]\d+$/;
 

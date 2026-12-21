@@ -287,6 +287,8 @@ describe('embeddable-add-citation-source', () => {
 			title: 'A Page',
 			authors: 'Q6',
 			journal: 'Q42',
+			// Synthetic fixture contract (setup.ts) requires webpage parent.
+			parent: 'Q11',
 		});
 
 		const envelope = assertStructuredError(result, 'upstream_failure');

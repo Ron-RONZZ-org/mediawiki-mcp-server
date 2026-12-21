@@ -1,67 +1,22 @@
-import { z, type ZodTypeAny } from 'zod';
+import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
 import { fileExists } from '../../../wikis/fileExistence.ts';
 import { uploadedPayload } from '../../../wikis/fileUpload.ts';
 import { attachImageFacts } from '../../imageFacts.ts';
-import { LEGO_FIELD_NAMES } from '../embeddable-content/generated/fieldContract.ts';
+import { argString } from '../embeddable-content/embeddableWrite.ts';
+import {
+	buildAddToolJsonSchema,
+	ensureContract,
+	prepareContractFields,
+	validateCreateFields,
+} from '../embeddable-content/fieldContract.ts';
 
-const ITEM_OR_EMPTY = /^([Qq]\d+)?$/;
-
-const FIELD_VALIDATORS = {
-	page: z
-		.string()
-		.min(1)
-		.max(255)
-		.describe('The Lego: page name (namespace implied), e.g. "Christmas market stall".'),
-	manual: z
-		.string()
-		.min(1)
-		.describe('The complete HTML build manual document for Lego:<page>/manual.'),
-	description: z.string().max(2000).optional().describe('The LEGO set item description.'),
-	designer: z.string().optional().describe('Comma/semicolon-separated designer item IDs.'),
-	pieces: z
-		.string()
-		.regex(/^\d+$/, 'A non-negative whole number')
-		.optional()
-		.describe('Number of pieces.'),
-	brickSystem: z.string().optional().describe('Brick/construction system text.'),
-	intendedAge: z
-		.string()
-		.max(100)
-		.optional()
-		.describe('Intended age for building the set, e.g. "8+".'),
-	setNumber: z.string().max(100).optional().describe('The set number, e.g. "10300".'),
-	modelFile: z
-		.string()
-		.regex(ITEM_OR_EMPTY, 'An item ID')
-		.optional()
-		.describe('The .mpd File item ID.'),
-	designPackage: z
-		.string()
-		.regex(ITEM_OR_EMPTY, 'An item ID')
-		.optional()
-		.describe('The .zip File item ID.'),
-	image: z.string().optional().describe('Render image URL.'),
-	license: z
-		.string()
-		.regex(ITEM_OR_EMPTY, 'An item ID such as Q320')
-		.optional()
-		.describe('Licence item ID.'),
-	licenseInfo: z.string().max(250).optional().describe('Additional licence information.'),
-	year: z
-		.string()
-		.regex(/^(\d{4})?$/, 'A four-digit year')
-		.optional()
-		.describe('Year.'),
-	sourceUrl: z.string().optional().describe('Source page URL.'),
-	manualPdf: z.string().optional().describe('PDF manual File: title or File item ID.'),
-	language: z.string().max(20).optional().describe('Manual language code (default en).'),
-} satisfies Record<(typeof LEGO_FIELD_NAMES)[number], ZodTypeAny>;
-
+// The LEGO-set fields are NOT declared here: the tool's JSON Schema is built
+// from the wiki's live field contract (the lego flow of
+// action=embeddable-contract). Only the static control arguments live here.
 const inputSchema = {
-	...FIELD_VALIDATORS,
 	modelPath: z.string().optional().describe('Local .mpd file to upload as File:<page>.mpd.'),
 	packagePath: z.string().optional().describe('Local .zip package to upload as File:<page>.zip.'),
 	renderPath: z.string().optional().describe('Local render image to upload as File:<page>.png.'),
@@ -76,6 +31,15 @@ const inputSchema = {
 		.describe('Author name recorded on the uploaded file items.'),
 	comment: z.string().optional().describe('Edit summary, appended to the generated one.'),
 } as const;
+
+const CONTROL_FIELDS = [
+	'modelPath',
+	'packagePath',
+	'renderPath',
+	'manualPdfPath',
+	'author',
+	'comment',
+] as const;
 
 /** Upload one local file (if it does not already exist) and return its File title + item id. */
 async function uploadIfGiven(
@@ -124,8 +88,9 @@ async function uploadIfGiven(
 export const legoPublish: Tool<typeof inputSchema> = {
 	name: 'lego-publish',
 	description:
-		'Publishes a LEGO set on a wiki with the Lego extension: creates or reuses the LEGO-set item, writes the Lego:<page> page and the complete HTML manual at Lego:<page>/manual (`manual`), attaches the facts (designer, pieces, brickSystem, intendedAge, setNumber, modelFile, designPackage, image, license, licenseInfo, year, sourceUrl), links the manual access entries (HTML URL + optional PDF access file), and optionally uploads local model/package/render/manual-PDF files with their File: items first. Use lego-manual-update for existing pages.',
+		'Publishes a LEGO set on a wiki with the Lego extension: creates or reuses the LEGO-set item, writes the Lego:<page> page and the complete HTML manual at Lego:<page>/manual (`manual`), attaches the facts (designer, pieces, brickSystem, modelFile, designPackage, image, license, licenseInfo, year, sourceUrl), links the manual access entries (HTML URL + optional PDF access file), and optionally uploads local model/package/render/manual-PDF files with their File: items first. Use lego-manual-update for existing pages.',
 	inputSchema,
+	jsonSchema: () => buildAddToolJsonSchema('lego', inputSchema),
 	annotations: {
 		title: 'Publish LEGO set',
 		readOnlyHint: false,
@@ -134,11 +99,29 @@ export const legoPublish: Tool<typeof inputSchema> = {
 		openWorldHint: true,
 	},
 	failureVerb: 'publish LEGO set',
-	target: (a) => a.page,
+	target: (a) => argString(a, 'page') ?? '',
 
 	async handle(args, ctx: ToolContext): Promise<CallToolResult> {
 		const mwn = await ctx.mwn();
-		const page = String(args.page);
+		const resolvedContract = await ensureContract(ctx);
+		if (!resolvedContract.ok) {
+			return ctx.format.error('upstream_failure', resolvedContract.message);
+		}
+		const { entry } = resolvedContract;
+		const record = args as unknown as Record<string, unknown>;
+		const missing = validateCreateFields(entry, 'lego', 'lego-set', record);
+		if (missing !== undefined) {
+			return ctx.format.invalidInput(missing);
+		}
+		const prepared = await prepareContractFields(ctx, entry, 'lego', record, {
+			controlFields: CONTROL_FIELDS,
+		});
+		if (!prepared.ok) {
+			return ctx.format.invalidInput(prepared.message);
+		}
+		const page = argString(args, 'page') ?? '';
+		const license = argString(args, 'license');
+		const image = argString(args, 'image');
 		const uploads: Record<string, unknown> = {};
 		const overrides: Record<string, string> = {};
 
@@ -148,7 +131,7 @@ export const legoPublish: Tool<typeof inputSchema> = {
 			args.modelPath,
 			`File:${page}.mpd`,
 			`${page} LDraw model`,
-			args.license,
+			license,
 			args.author,
 		);
 		if (model !== undefined) {
@@ -163,7 +146,7 @@ export const legoPublish: Tool<typeof inputSchema> = {
 			args.packagePath,
 			`File:${page}.zip`,
 			`${page} complete package`,
-			args.license,
+			license,
 			args.author,
 		);
 		if (pkg !== undefined) {
@@ -178,7 +161,7 @@ export const legoPublish: Tool<typeof inputSchema> = {
 			args.renderPath,
 			`File:${page}.png`,
 			`${page} render`,
-			args.license,
+			license,
 			args.author,
 		);
 		if (render !== undefined) {
@@ -190,7 +173,7 @@ export const legoPublish: Tool<typeof inputSchema> = {
 			args.manualPdfPath,
 			`File:${page} instructions.pdf`,
 			`${page} build booklet`,
-			args.license,
+			license,
 			args.author,
 		);
 		if (pdf !== undefined) {
@@ -200,17 +183,11 @@ export const legoPublish: Tool<typeof inputSchema> = {
 
 		const params: Record<string, string> = {
 			action: 'addlego',
-			page,
+			...prepared.prepared.params,
 		};
-		for (const field of LEGO_FIELD_NAMES) {
-			const value = args[field];
-			if (field !== 'page' && typeof value === 'string' && value !== '') {
-				params[field] = value;
-			}
-		}
 		Object.assign(params, overrides);
-		if (args.image === undefined && render?.pageUrl !== undefined) {
-			overrides.image = render.pageUrl;
+		if (image === undefined && render?.pageUrl !== undefined) {
+			params.image = render.pageUrl;
 		}
 		if (typeof args.comment === 'string' && args.comment !== '') {
 			params.summary = args.comment;

@@ -1,59 +1,31 @@
-import { z, type ZodTypeAny } from 'zod';
+import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
+import { argString } from '../embeddable-content/embeddableWrite.ts';
 import {
-	LEGO_CLEARABLE_FIELDS,
-	LEGO_FIELD_NAMES,
-} from '../embeddable-content/generated/fieldContract.ts';
-
-const ITEM_OR_EMPTY = /^([Qq]\d+)?$/;
-
-const FIELD_VALIDATORS = {
-	page: z.string().min(1).max(255).describe('The existing Lego: page name (namespace implied).'),
-	manual: z
-		.string()
-		.min(1)
-		.optional()
-		.describe('Replace the complete HTML manual at Lego:<page>/manual. Omit to keep it.'),
-	description: z.string().max(2000).optional(),
-	designer: z.string().optional().describe('Comma/semicolon-separated designer item IDs.'),
-	pieces: z.string().regex(/^\d+$/).optional(),
-	brickSystem: z.string().optional(),
-	intendedAge: z
-		.string()
-		.max(100)
-		.optional()
-		.describe('Intended age for building the set, e.g. "8+".'),
-	setNumber: z.string().max(100).optional().describe('The set number, e.g. "10300".'),
-	modelFile: z.string().regex(ITEM_OR_EMPTY, 'An item ID').optional(),
-	designPackage: z.string().regex(ITEM_OR_EMPTY, 'An item ID').optional(),
-	image: z.string().optional(),
-	license: z.string().regex(ITEM_OR_EMPTY, 'An item ID').optional(),
-	licenseInfo: z.string().max(250).optional(),
-	year: z
-		.string()
-		.regex(/^(\d{4})?$/)
-		.optional(),
-	sourceUrl: z.string().optional(),
-	manualPdf: z.string().optional().describe('PDF manual File: title or File item ID.'),
-	language: z.string().max(20).optional(),
-} satisfies Record<(typeof LEGO_FIELD_NAMES)[number], ZodTypeAny>;
+	buildAddToolJsonSchema,
+	ensureContract,
+	prepareContractFields,
+	validateClearField,
+} from '../embeddable-content/fieldContract.ts';
 
 const inputSchema = {
-	...FIELD_VALIDATORS,
 	clear: z
-		.array(z.enum(LEGO_CLEARABLE_FIELDS))
+		.array(z.string())
 		.optional()
 		.describe('Fact fields to remove (the field must not also carry a value).'),
 	comment: z.string().optional().describe('Edit summary, appended to the generated one.'),
 } as const;
+
+const CONTROL_FIELDS = ['clear', 'comment'] as const;
 
 export const legoManualUpdate: Tool<typeof inputSchema> = {
 	name: 'lego-manual-update',
 	description:
 		"Updates an existing Lego: page's manual HTML and/or LEGO-set facts. Omit `manual` to keep the current manual; provided facts replace the managed statements; `clear` removes a fact field. Use lego-publish for the first publication. Enforces the same fields as the wiki's action=addlego module.",
 	inputSchema,
+	jsonSchema: () => buildAddToolJsonSchema('lego', inputSchema, { clearField: true }),
 	annotations: {
 		title: 'Update LEGO manual',
 		readOnlyHint: false,
@@ -62,21 +34,31 @@ export const legoManualUpdate: Tool<typeof inputSchema> = {
 		openWorldHint: true,
 	},
 	failureVerb: 'update LEGO manual',
-	target: (a) => a.page,
+	target: (a) => argString(a, 'page') ?? '',
 
 	async handle(args, ctx: ToolContext): Promise<CallToolResult> {
 		const mwn = await ctx.mwn();
+		const resolvedContract = await ensureContract(ctx);
+		if (!resolvedContract.ok) {
+			return ctx.format.error('upstream_failure', resolvedContract.message);
+		}
+		const { entry } = resolvedContract;
+		const clearProblem = validateClearField(entry, 'lego', args.clear);
+		if (clearProblem !== undefined) {
+			return ctx.format.invalidInput(clearProblem);
+		}
+		const record = args as unknown as Record<string, unknown>;
+		const prepared = await prepareContractFields(ctx, entry, 'lego', record, {
+			controlFields: CONTROL_FIELDS,
+		});
+		if (!prepared.ok) {
+			return ctx.format.invalidInput(prepared.message);
+		}
 		const params: Record<string, string> = {
 			action: 'addlego',
-			page: args.page,
 			update: '1',
+			...prepared.prepared.params,
 		};
-		for (const field of LEGO_FIELD_NAMES) {
-			const value = args[field];
-			if (field !== 'page' && typeof value === 'string' && value !== '') {
-				params[field] = value;
-			}
-		}
 		if (args.clear !== undefined && args.clear.length > 0) {
 			params.clear = args.clear.join(',');
 		}
