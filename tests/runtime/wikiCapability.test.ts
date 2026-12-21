@@ -232,6 +232,8 @@ describe('WRITE_TOOL_NAMES', () => {
 				'geogebra-create',
 				'geogebra-update',
 				'law-cite',
+				'lego-manual-update',
+				'lego-publish',
 				'move-page',
 				'protect-page',
 				'undelete-page',

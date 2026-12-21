@@ -23,6 +23,7 @@ describe('extensionPacks', () => {
 			'citation',
 			'animation',
 			'geogebra',
+			'lego',
 		]);
 	});
 
