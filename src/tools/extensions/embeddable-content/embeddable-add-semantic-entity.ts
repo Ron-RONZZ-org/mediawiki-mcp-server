@@ -155,6 +155,37 @@ const FIELD_VALIDATORS = {
 		.describe(
 			'Comma/semicolon-separated item IDs of the works the character appears in (fictional-character). The description auto-generates from their labels when left blank.',
 		),
+	designer: z
+		.string()
+		.optional()
+		.describe('Comma/semicolon-separated designer item IDs (lego-set).'),
+	pieces: z
+		.string()
+		.optional()
+		.describe('Number of pieces (lego-set), a non-negative whole number as text.'),
+	brickSystem: z.string().optional().describe('Brick/construction system text (lego-set).'),
+	modelFile: z
+		.string()
+		.regex(ITEM_ID, 'An item ID, such as Q42')
+		.optional()
+		.describe('The model File item ID (lego-set).'),
+	designPackage: z
+		.string()
+		.regex(ITEM_ID, 'An item ID, such as Q42')
+		.optional()
+		.describe('The design-package (ZIP) File item ID (lego-set).'),
+	image: z.string().optional().describe('Image URL (lego-set render).'),
+	licenseInfo: z
+		.string()
+		.max(250)
+		.optional()
+		.describe('Additional licence information (lego-set).'),
+	year: z
+		.string()
+		.regex(/^(\d{4})?$/, 'A four-digit year, e.g. 2026')
+		.optional()
+		.describe('The year, stored as a year-precision date (lego-set).'),
+	sourceUrl: z.string().optional().describe('Source page URL (lego-set).'),
 	instanceOf: z
 		.string()
 		.regex(ITEM_ID, 'An item ID, such as Q163')

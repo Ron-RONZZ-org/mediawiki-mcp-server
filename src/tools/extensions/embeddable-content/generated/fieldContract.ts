@@ -116,6 +116,7 @@ export const SEMANTIC_ENTITY_KINDS = [
 	'software',
 	'collective',
 	'fictional-character',
+	'lego-set',
 	'other',
 ] as const;
 export type SemanticEntityKind = (typeof SEMANTIC_ENTITY_KINDS)[number];
@@ -150,6 +151,15 @@ export const SEMANTIC_ENTITY_FIELD_NAMES = [
 	'parentOrganization',
 	'members',
 	'presentInWork',
+	'designer',
+	'pieces',
+	'brickSystem',
+	'modelFile',
+	'designPackage',
+	'image',
+	'licenseInfo',
+	'year',
+	'sourceUrl',
 	'instanceOf',
 ] as const;
 export type SemanticEntityField = (typeof SEMANTIC_ENTITY_FIELD_NAMES)[number];
@@ -180,3 +190,38 @@ export const ANIMATION_CLEARABLE_FIELDS = [
 	'topic',
 ] as const;
 export type AnimationClearableField = (typeof ANIMATION_CLEARABLE_FIELDS)[number];
+
+export const LEGO_FIELD_NAMES = [
+	'page',
+	'manual',
+	'description',
+	'designer',
+	'pieces',
+	'brickSystem',
+	'modelFile',
+	'designPackage',
+	'image',
+	'license',
+	'licenseInfo',
+	'year',
+	'sourceUrl',
+	'manualPdf',
+	'language',
+] as const;
+export type LegoField = (typeof LEGO_FIELD_NAMES)[number];
+
+export const LEGO_CLEARABLE_FIELDS = [
+	'designer',
+	'pieces',
+	'brickSystem',
+	'modelFile',
+	'designPackage',
+	'image',
+	'license',
+	'licenseInfo',
+	'year',
+	'sourceUrl',
+	'manualPdf',
+	'language',
+] as const;
+export type LegoClearableField = (typeof LEGO_CLEARABLE_FIELDS)[number];

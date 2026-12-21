@@ -9,6 +9,7 @@ import { lawPack } from './law/index.ts';
 import { wikibaseCitationPack } from './wikibase-citation/index.ts';
 import { animationsPack } from './animations/index.ts';
 import { geogebraPack } from './geogebra/index.ts';
+import { legoPack } from './lego/index.ts';
 
 export type { ExtensionPack } from './types.ts';
 import type { WikiInspection } from '../../wikis/wikiProbe.ts';
@@ -107,6 +108,7 @@ export const extensionPacks: readonly ExtensionPack[] = [
 	wikibaseCitationPack,
 	animationsPack,
 	geogebraPack,
+	legoPack,
 ];
 
 assertWikiGatesNameOwnTools(extensionPacks);
