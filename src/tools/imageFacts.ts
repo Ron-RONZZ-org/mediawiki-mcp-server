@@ -23,7 +23,7 @@ export const imageFactsSchema = {
 		.regex(/^Q[1-9]\d*$/)
 		.optional()
 		.describe(
-			'License item ID (Q<n>), e.g. the instance license item for CC BY-SA 4.0. Resolve a license label to its Q-id first.',
+			'Licence item ID (Q<n>): for own work, the wiki\'s default licence item. Resolve a licence label to its Q-id with embeddable-describe-entity-type(kind="image-facts") or wikibase-search-entities first.',
 		),
 	author: z
 		.string()
