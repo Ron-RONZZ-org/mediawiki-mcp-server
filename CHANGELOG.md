@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Removed
+
+- Pinned EmbeddableContent field-contract snapshot (`contract/field-contract.json`). The server has fetched the live contract (`action=embeddable-contract`) since the contract v3 change; the pinned copy was only a test fixture that needed manual refresh after every wiki change. Tests now use a small synthetic fixture (`tests/fixtures/field-contract.ts`), and `npm run check:live-contract` validates/compiles the live contract against the meta-schema (run weekly by the `Live field contract` workflow).
+
 ### Added
 
 - **Dynamic EmbeddableContent field contract (v3)**: the add tools (`embeddable-add-semantic-entity`, `embeddable-add-citation-source`, `embeddable-add-special-content`, `animation-create`/`animation-update`, `geogebra-create`/`geogebra-update`, `lego-publish`/`lego-manual-update`) no longer pin hand-written field validators. They fetch the wiki's JSON Schema 2020-12 field contract from `action=embeddable-contract` (first run requires a live fetch; the last-known-good contract is cached on disk at `MCP_CONTRACT_CACHE_DIR`, default `/app/data/field-contracts`), register their input schema through the SDK's `fromJsonSchema` (Ajv 2020 + ajv-formats strict), and pre-check the contract's create-time JSON Schema rules (`required`, `anyOf`, `if`/`then`) before calling the wiki. Field descriptions and validation metadata now live in the wiki's field maps — a field or kind added there needs no MCP release. Unsupported field keywords are quarantined per field (omitted from the typed schema, reachable via `extraFields`); unknown hook ids leave the field forwarded unchanged. `extraFields` is a permanent passthrough map on every add tool; behaviour hooks (`resolve-item-label`, `upload-access-file`) live in a sibling `hooks` map outside the JSON Schema. The generated `fieldContract.ts` and `gen:field-contract` script are removed; `contract/field-contract.json` + `field-contract.schema.json` remain as test/CI fixtures, and `check:live-contract` now compares the fixture against `action=embeddable-contract`.

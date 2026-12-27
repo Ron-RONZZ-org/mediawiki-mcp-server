@@ -1,0 +1,503 @@
+import type { ContractDocument } from '../../src/tools/extensions/embeddable-content/fieldContract.ts';
+
+/**
+ * A small hand-written test contract for the MCP's contract compiler.
+ *
+ * This is NOT a copy of the wiki's current field lists (the running server
+ * fetches the live contract from `action=embeddable-contract`). It is a
+ * compact fixture that exercises every feature the client consumes: the five
+ * flows, `$ref` field properties, JSON Schema create rules (required /
+ * anyOf / if-then), behaviour hooks, clearable fields and quarantine cases.
+ * Tests only add the fields they exercise; the wiki can add fields without
+ * any change here.
+ */
+
+type FieldSchema = Record<string, unknown>;
+
+const text = (description: string, extra: FieldSchema = {}): FieldSchema => ({
+	type: 'string',
+	description,
+	...extra,
+});
+
+const itemId = (description: string): FieldSchema =>
+	text(description, { pattern: '^[Qq][1-9]\\d*$' });
+
+const urlField = (description: string): FieldSchema => text(description, { format: 'uri' });
+
+const dateField = (description: string): FieldSchema =>
+	text(description, { pattern: '^\\d{4}(-\\d{2}(-\\d{2})?)?$' });
+
+const accessFileSchema: FieldSchema = {
+	type: 'object',
+	required: ['filepath'],
+	properties: {
+		filepath: text('Path of the file inside an allowed upload directory.'),
+		internal: { type: 'boolean', description: 'Internal use only (default true).' },
+		license: itemId('Licence item id; required when internal is false.'),
+		language: text('BCP-47 language of this access copy.'),
+		description: text('File page description.'),
+	},
+	if: {
+		required: ['internal'],
+		properties: { internal: { const: false } },
+	},
+	then: { required: ['license'] },
+	description: 'Attach one file as the source access file.',
+};
+
+const languageConditional = {
+	if: {
+		required: ['language'],
+		properties: { language: { const: 'Other' } },
+	},
+	then: { required: ['otherLanguage'] },
+};
+
+const group = (fields: string[]): Record<string, { $ref: string }> =>
+	Object.fromEntries(fields.map((field) => [field, { $ref: `#/$defs/${field}` }]));
+
+const kind = (
+	fields: string[],
+	create: FieldSchema,
+	extra: { wikiOnly?: string[] } = {},
+): Record<string, unknown> => ({
+	properties: group(fields),
+	create,
+	...extra,
+});
+
+export const TEST_FIELD_CONTRACT = {
+	version: 3,
+	generator: 'mediawiki-mcp-server tests/fixtures/field-contract.ts',
+	flows: {
+		'special-content': {
+			$defs: {
+				label: text('Label.'),
+				content: text('Payload content.'),
+				language: text('Source language.'),
+				labelLanguage: text('Term language.'),
+				translations: text('Added translations as JSON.'),
+				attributedTo: text('Author item ids.'),
+				source: text('Source item ids.'),
+				sourceUrl: urlField('Source URL.'),
+				date: dateField('Date.'),
+				note: text('Math note.'),
+				preNote: text('Math pre-content note.'),
+				describes: text('Subject item ids.'),
+				implementationOf: text('Implemented software item ids.'),
+				programmingLanguage: text('Programming language item id or label.'),
+			},
+			kinds: {
+				quotation: kind(
+					[
+						'label',
+						'content',
+						'language',
+						'labelLanguage',
+						'translations',
+						'attributedTo',
+						'source',
+						'sourceUrl',
+						'date',
+					],
+					{ required: ['label', 'content'] },
+					{
+						wikiOnly: [
+							'A quotation must name attributedTo or source, unless a source is cited inline via <ref>{{#cite:Q…}}</ref>.',
+						],
+					},
+				),
+				math: kind(
+					[
+						'label',
+						'content',
+						'labelLanguage',
+						'note',
+						'preNote',
+						'describes',
+						'attributedTo',
+						'source',
+						'sourceUrl',
+						'date',
+					],
+					{ required: ['label', 'content'] },
+				),
+				'code-snippet': kind(
+					[
+						'label',
+						'content',
+						'labelLanguage',
+						'programmingLanguage',
+						'implementationOf',
+						'attributedTo',
+						'source',
+						'sourceUrl',
+						'date',
+					],
+					{ required: ['label', 'content'] },
+				),
+			},
+			hooks: { programmingLanguage: 'resolve-item-label' },
+		},
+		'citation-source': {
+			$defs: {
+				title: text('Title.'),
+				description: text('Description.'),
+				language: text('Source language.'),
+				additionalLanguages: text('Additional language codes.'),
+				otherLanguage: text('Free-text language when language is Other.'),
+				labelLanguage: text('Term language.'),
+				authors: text('Author item ids.'),
+				publisher: itemId('Publisher item id.'),
+				journal: itemId('Journal item id.'),
+				volume: text('Volume.'),
+				issue: text('Issue.'),
+				pages: text('Pages.'),
+				chapters: text('Chapters.'),
+				tableOfContents: text('Table of contents.'),
+				year: text('Year.', { pattern: '^\\d{4}$' }),
+				isbn: text('ISBN-13.'),
+				doi: text('DOI.'),
+				wikidataId: text('Wikidata item id.'),
+				openalexWorkId: text('OpenAlex work id.'),
+				pubmedId: text('PubMed id.'),
+				url: urlField('URL.'),
+				duration: text('Duration.'),
+				accessUrl: urlField('Access URL.'),
+				accessFile: accessFileSchema,
+				parent: text('Parent item ids.'),
+				court: itemId('Court item id.'),
+				territorialJurisdiction: text('OSM jurisdiction ids.'),
+				territorialJurisdictionLabel: text('Jurisdiction labels.'),
+				caseNumber: text('Case number.'),
+				patentNumber: text('Patent number.'),
+				reportNumber: text('Report number.'),
+				legislationNumber: text('Legislation number.'),
+				international: text('International marker.'),
+				referenceCode: text('Reference code.'),
+				content: text('Clause text.'),
+				translations: text('Added translations.'),
+				abstract: text('Abstract.'),
+				bookSummary: text('Book summary.'),
+			},
+			classes: {
+				book: kind(
+					[
+						'title',
+						'description',
+						'language',
+						'additionalLanguages',
+						'otherLanguage',
+						'labelLanguage',
+						'authors',
+						'publisher',
+						'pages',
+						'tableOfContents',
+						'year',
+						'isbn',
+						'accessUrl',
+						'accessFile',
+						'wikidataId',
+						'bookSummary',
+					],
+					{ required: ['title'] },
+				),
+				'scholarly-article': kind(
+					[
+						'title',
+						'description',
+						'language',
+						'additionalLanguages',
+						'otherLanguage',
+						'labelLanguage',
+						'authors',
+						'journal',
+						'publisher',
+						'volume',
+						'issue',
+						'pages',
+						'year',
+						'doi',
+						'accessUrl',
+						'accessFile',
+						'wikidataId',
+						'openalexWorkId',
+						'pubmedId',
+						'abstract',
+					],
+					{ required: ['title'], ...languageConditional },
+				),
+				website: kind(['title', 'description', 'language', 'authors', 'url', 'wikidataId'], {
+					required: ['title'],
+				}),
+				webpage: kind(
+					[
+						'title',
+						'description',
+						'language',
+						'otherLanguage',
+						'labelLanguage',
+						'authors',
+						'url',
+						'year',
+						'parent',
+						'accessFile',
+						'wikidataId',
+					],
+					{ required: ['title', 'parent'], ...languageConditional },
+				),
+				song: kind(
+					[
+						'title',
+						'description',
+						'language',
+						'authors',
+						'year',
+						'duration',
+						'accessUrl',
+						'accessFile',
+					],
+					{ required: ['title'] },
+				),
+				film: kind(
+					[
+						'title',
+						'description',
+						'language',
+						'authors',
+						'year',
+						'duration',
+						'accessUrl',
+						'accessFile',
+					],
+					{ required: ['title'] },
+				),
+				video: kind(
+					['title', 'description', 'language', 'authors', 'year', 'duration', 'url', 'accessFile'],
+					{ required: ['title'] },
+				),
+				'legal-case': kind(
+					[
+						'title',
+						'description',
+						'language',
+						'otherLanguage',
+						'labelLanguage',
+						'court',
+						'territorialJurisdiction',
+						'territorialJurisdictionLabel',
+						'caseNumber',
+						'international',
+						'year',
+						'url',
+						'accessFile',
+						'wikidataId',
+					],
+					{ required: ['title'] },
+				),
+				text: kind(
+					[
+						'title',
+						'description',
+						'language',
+						'otherLanguage',
+						'labelLanguage',
+						'authors',
+						'year',
+						'url',
+						'accessUrl',
+						'accessFile',
+						'wikidataId',
+					],
+					{ required: ['title'] },
+				),
+				law: kind(['description', 'referenceCode', 'content', 'translations', 'parent'], {
+					required: ['referenceCode', 'content', 'parent'],
+				}),
+			},
+			hooks: { accessFile: 'upload-access-file' },
+		},
+		'semantic-entity': {
+			$defs: {
+				givenName: text('Given name.'),
+				familyName: text('Family name.'),
+				description: text('Description.'),
+				labelLanguage: text('Term language.'),
+				dateOfBirth: dateField('Date of birth.'),
+				orcid: text('ORCID id.'),
+				wikidataId: text('Wikidata item id.'),
+				officialWebsite: urlField('Official website.'),
+				label: text('Label.'),
+				alias: text('Aliases.'),
+				developer: text('Developer item ids.'),
+				license: itemId('Licence item id.'),
+				programmingLanguage: text('Programming language item id or label.'),
+				collectiveClass: itemId('Collective class item id.'),
+				parentOrganization: text('Parent organization item ids.'),
+				members: text('Member item ids.'),
+				presentInWork: text('Works this character appears in.'),
+				image: text('Image File: entries.'),
+				licenseInfo: text('Additional licence information.'),
+				year: text('Year.'),
+				sourceUrl: urlField('Source URL.'),
+				instanceOf: itemId('Class item id.'),
+			},
+			kinds: {
+				person: kind(
+					[
+						'givenName',
+						'familyName',
+						'description',
+						'labelLanguage',
+						'dateOfBirth',
+						'orcid',
+						'wikidataId',
+						'officialWebsite',
+					],
+					{ anyOf: [{ required: ['givenName'] }, { required: ['familyName'] }] },
+				),
+				software: kind(
+					[
+						'label',
+						'description',
+						'developer',
+						'license',
+						'programmingLanguage',
+						'officialWebsite',
+						'wikidataId',
+						'image',
+						'licenseInfo',
+						'year',
+						'sourceUrl',
+					],
+					{ required: ['label'] },
+				),
+				collective: kind(
+					[
+						'label',
+						'description',
+						'collectiveClass',
+						'parentOrganization',
+						'members',
+						'image',
+						'officialWebsite',
+						'wikidataId',
+					],
+					{ anyOf: [{ required: ['label'] }, { required: ['members'] }] },
+				),
+				'fictional-character': kind(
+					['givenName', 'familyName', 'description', 'alias', 'presentInWork'],
+					{ anyOf: [{ required: ['givenName'] }, { required: ['familyName'] }] },
+				),
+				other: kind(['label', 'description', 'instanceOf'], { required: ['label', 'instanceOf'] }),
+			},
+			hooks: { programmingLanguage: 'resolve-item-label' },
+		},
+		animation: {
+			$defs: {
+				page: text('Page name.'),
+				content: text('Document content.'),
+				description: text('Description.'),
+				attributedTo: text('Author item ids.'),
+				author: text('Free-text author name.'),
+				source: text('Source item ids.'),
+				sourceUrl: urlField('Source URL.'),
+				year: text('Year.'),
+				license: itemId('Licence item id.'),
+				licenseInfo: text('Additional licence information.'),
+				topic: text('Topic item ids.'),
+			},
+			kinds: {
+				animation: kind(
+					[
+						'page',
+						'content',
+						'description',
+						'attributedTo',
+						'author',
+						'source',
+						'sourceUrl',
+						'year',
+						'license',
+						'licenseInfo',
+						'topic',
+					],
+					{ required: ['page', 'content'] },
+					{ wikiOnly: ['A missing author or licence is allowed.'] },
+				),
+			},
+			clearableFields: [
+				'attributedTo',
+				'author',
+				'source',
+				'sourceUrl',
+				'year',
+				'license',
+				'licenseInfo',
+				'topic',
+			],
+		},
+		lego: {
+			$defs: {
+				page: text('Page name.'),
+				manual: text('Manual HTML.'),
+				description: text('Description.'),
+				designer: text('Designer item ids.'),
+				pieces: text('Piece count.'),
+				brickSystem: text('Brick system.'),
+				intendedAge: text('Intended age.'),
+				setNumber: text('Set number.'),
+				modelFile: text('Model file.'),
+				designPackage: text('Design package.'),
+				image: text('Image URL.'),
+				license: itemId('Licence item id.'),
+				licenseInfo: text('Additional licence information.'),
+				year: text('Year.'),
+				sourceUrl: urlField('Source URL.'),
+				manualPdf: text('Manual PDF.'),
+				language: text('Language.'),
+			},
+			kinds: {
+				'lego-set': kind(
+					[
+						'page',
+						'manual',
+						'description',
+						'designer',
+						'pieces',
+						'brickSystem',
+						'intendedAge',
+						'setNumber',
+						'modelFile',
+						'designPackage',
+						'image',
+						'license',
+						'licenseInfo',
+						'year',
+						'sourceUrl',
+						'manualPdf',
+						'language',
+					],
+					{ required: ['page', 'manual'] },
+				),
+			},
+			clearableFields: [
+				'designer',
+				'pieces',
+				'brickSystem',
+				'intendedAge',
+				'setNumber',
+				'modelFile',
+				'designPackage',
+				'image',
+				'license',
+				'licenseInfo',
+				'year',
+				'sourceUrl',
+				'manualPdf',
+				'language',
+			],
+		},
+	},
+} as unknown as ContractDocument;

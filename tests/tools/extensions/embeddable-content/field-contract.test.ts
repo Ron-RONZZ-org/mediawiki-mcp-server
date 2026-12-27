@@ -3,29 +3,24 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import type {
-	ContractDocument,
-	FlowContract,
-} from '../../../../src/tools/extensions/embeddable-content/fieldContract.ts';
+import type { FlowContract } from '../../../../src/tools/extensions/embeddable-content/fieldContract.ts';
+import { TEST_FIELD_CONTRACT } from '../../../fixtures/field-contract.ts';
 
-// The cross-language half of the field contract: the pinned fixture (emitted
-// by ronzz-wikibase, maintenance/emitFieldContract.php) must validate against
-// the pinned meta-schema, and every field schema / create rule it carries must
-// compile in Ajv 2020. The MCP compiles the SAME document at runtime from
-// action=embeddable-contract; this test keeps the fixture, the meta-schema and
-// the agreed JSON Schema vocabulary in step without a network fetch.
+// The synthetic test fixture must validate against the published meta-schema
+// and every field schema / create rule it carries must compile in Ajv 2020.
+// The running server compiles the LIVE contract fetched from
+// action=embeddable-contract; there is no pinned copy of the wiki's fields.
 
 const contractDir = join(
 	dirname(fileURLToPath(import.meta.url)),
 	'../../../../src/tools/extensions/embeddable-content/contract',
 );
 
-const json = (name: string): Record<string, unknown> =>
-	JSON.parse(readFileSync(join(contractDir, name), 'utf8')) as Record<string, unknown>;
+const metaSchema = JSON.parse(
+	readFileSync(join(contractDir, 'field-contract.schema.json'), 'utf8'),
+) as Record<string, unknown>;
 
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON fixture
-const contract = json('field-contract.json') as unknown as ContractDocument;
-const metaSchema = json('field-contract.schema.json');
+const contract = TEST_FIELD_CONTRACT;
 
 const ajv = new Ajv2020({
 	allErrors: true,
