@@ -32,22 +32,26 @@ the wiki at `action=embeddable-contract`, compiles the JSON Schema with Ajv
 - `extraFields` is the permanent passthrough: a name → value map forwarded to
   the wiki, with contract hooks applied to known hooked fields.
 
-## Fixture refresh
+## No pinned contract snapshot
 
-The pinned `field-contract.json` and `field-contract.schema.json` are test/CI
-fixtures, copied from ronzz-wikibase:
+There is no pinned copy of the wiki's field contract in this repo. The
+running server fetches the live contract from `action=embeddable-contract`
+(disk-cached last-known-good), so a field added on the wiki needs no client
+release and no fixture refresh.
 
-```sh
-cp <ronzz-wikibase>/extensions/EmbeddableContent/contract/field-contract.json \
-   src/tools/extensions/embeddable-content/contract/field-contract.json
-cp <ronzz-wikibase>/extensions/EmbeddableContent/contract/field-contract.schema.json \
-   src/tools/extensions/embeddable-content/contract/field-contract.schema.json
-```
-
-`tests/tools/extensions/embeddable-content/field-contract.test.ts` validates
-the fixture against the meta-schema and compiles every field/create schema in
-Ajv 2020 strict mode. `scripts/check-live-contract.mjs` compares the fixture
-against a live wiki's `action=embeddable-contract`.
+- `field-contract.schema.json` is the published meta-schema of the contract
+  document (kept here for validation).
+- `tests/fixtures/field-contract.ts` is a small hand-written test contract
+  exercising the compiler's features (flows, `$ref` fields, create rules,
+  hooks, clearable fields, quarantine); it is not a copy of the wiki's field
+  lists.
+- `tests/tools/extensions/embeddable-content/field-contract.test.ts`
+  validates that fixture against the meta-schema and compiles every field and
+  create rule in Ajv 2020 strict mode.
+- `scripts/check-live-contract.mjs` (`npm run check:live-contract`) fetches
+  the **live** contract, validates it against the meta-schema and compiles
+  every field/create rule; the scheduled `Live field contract` workflow runs
+  it weekly against librescience.org.
 
 ## Dataset manifest contract (pinned)
 

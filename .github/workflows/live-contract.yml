@@ -1,0 +1,30 @@
+name: Live field contract
+
+# Weekly conformance check against the live wiki's action=embeddable-contract.
+# There is no pinned snapshot: the MCP fetches and compiles the live contract
+# at runtime, and this job fails early when the live document no longer
+# validates against the meta-schema or compiles in Ajv 2020.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  live-contract:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Validate the live EmbeddableContent field contract
+        env:
+          WIKI_URL: https://librescience.org
+        run: npm run check:live-contract

@@ -1,6 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -21,17 +20,11 @@ import {
 } from '../../../../src/tools/extensions/embeddable-content/fieldContract.ts';
 import { embeddableAddSemanticEntity } from '../../../../src/tools/extensions/embeddable-content/embeddable-add-semantic-entity.ts';
 import { embeddableAddCitationSource } from '../../../../src/tools/extensions/embeddable-content/embeddable-add-citation-source.ts';
-
-const fixturePath = join(
-	dirname(fileURLToPath(import.meta.url)),
-	'../../../../src/tools/extensions/embeddable-content/contract/field-contract.json',
-);
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON fixture emitted by ronzz-wikibase
-const FIXTURE = JSON.parse(readFileSync(fixturePath, 'utf8')) as ContractDocument;
+import { TEST_FIELD_CONTRACT } from '../../../fixtures/field-contract.ts';
 
 function fixtureCopy(): ContractDocument {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON round-trip clone
-	return JSON.parse(JSON.stringify(FIXTURE)) as ContractDocument;
+	return JSON.parse(JSON.stringify(TEST_FIELD_CONTRACT)) as ContractDocument;
 }
 
 const baseEdit = fakeContext().edit;
