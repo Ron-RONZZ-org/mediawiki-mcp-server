@@ -2,6 +2,7 @@ import type { ExtensionPack } from '../types.ts';
 import { lawSearch } from './law-search.ts';
 import { lawGet } from './law-get.ts';
 import { lawCite } from './law-cite.ts';
+import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/libresciencetools/constant.ts';
 
 /**
  * The law-corpus pack: search/read/cite over Special:Law. It runs on a wiki
@@ -11,7 +12,7 @@ import { lawCite } from './law-cite.ts';
  */
 export const lawPack: ExtensionPack = {
 	id: 'law',
-	extensionNames: ['EmbeddableContent'],
+	extensionNames: LIBRESCIENCETOOLS_EXTENSION_NAMES,
 	tools: [lawSearch, lawGet, lawCite],
 	errorCodes: {
 		'law-not-found': 'not_found',

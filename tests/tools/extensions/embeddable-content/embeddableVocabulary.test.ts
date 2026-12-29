@@ -4,7 +4,7 @@ import { fakeContext } from '../../../helpers/fakeContext.ts';
 import {
 	resolveVocabulary,
 	clearVocabularyCache,
-} from '../../../../src/tools/extensions/embeddable-content/embeddableVocabulary.ts';
+} from '../../../../src/wikis/extensions/libresciencetools/vocabulary.ts';
 import { vocabularyRequestResponse, VOCABULARY_ENTITIES } from './vocabFixture.ts';
 
 function contextWith(request: (params: { action?: string; props?: string }) => Promise<unknown>) {

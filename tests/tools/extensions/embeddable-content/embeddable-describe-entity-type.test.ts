@@ -3,7 +3,7 @@ import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { fakeContext } from '../../../helpers/fakeContext.ts';
 import { toolArgs } from '../../../helpers/toolArgs.ts';
 import { assertStructuredData } from '../../../helpers/structuredResult.ts';
-import { clearVocabularyCache } from '../../../../src/tools/extensions/embeddable-content/embeddableVocabulary.ts';
+import { clearVocabularyCache } from '../../../../src/wikis/extensions/libresciencetools/vocabulary.ts';
 import { embeddableDescribeEntityType } from '../../../../src/tools/extensions/embeddable-content/embeddable-describe-entity-type.ts';
 import { vocabularyRequestResponse } from './vocabFixture.ts';
 

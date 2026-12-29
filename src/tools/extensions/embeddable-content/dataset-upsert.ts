@@ -8,7 +8,7 @@ import {
 	DATASET_MANIFEST_TOP_LEVEL_KEYS,
 	DATASET_MANIFEST_VERSION,
 	DATASET_REQUIRED_FOR_APPLY,
-} from './generated/datasetContract.ts';
+} from '../../../wikis/extensions/libresciencetools/generated/datasetContract.ts';
 
 const MANIFEST_MAX_BYTES = 1_000_000;
 const MANIFEST_MAX_CELLS = 2_000;

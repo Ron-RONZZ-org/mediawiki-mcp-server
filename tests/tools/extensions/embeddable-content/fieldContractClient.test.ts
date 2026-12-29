@@ -17,7 +17,7 @@ import {
 	seedContractForTests,
 	validateCreateFields,
 	type ContractDocument,
-} from '../../../../src/tools/extensions/embeddable-content/fieldContract.ts';
+} from '../../../../src/wikis/extensions/libresciencetools/fieldContract.ts';
 import { embeddableAddSemanticEntity } from '../../../../src/tools/extensions/embeddable-content/embeddable-add-semantic-entity.ts';
 import { embeddableAddCitationSource } from '../../../../src/tools/extensions/embeddable-content/embeddable-add-citation-source.ts';
 import { TEST_FIELD_CONTRACT } from '../../../fixtures/field-contract.ts';
@@ -54,7 +54,7 @@ describe('field contract resolution', () => {
 	it('fetches the contract live, serves it from cache, and persists last-known-good', async () => {
 		clearContractCacheForTests();
 		const request = vi.fn().mockResolvedValue({
-			embeddablecontract: { version: 3, hash: 'h1', contract: fixtureCopy() },
+			libresciencetoolscontract: { version: 3, hash: 'h1', contract: fixtureCopy() },
 		});
 		const { ctx } = contextWith(request);
 
@@ -66,7 +66,7 @@ describe('field contract resolution', () => {
 			expect(flowFieldNames(first.entry, 'semantic-entity')).toContain('dateOfBirth');
 		}
 		expect(request).toHaveBeenCalledWith({
-			action: 'embeddable-contract',
+			action: 'libresciencetools-contract',
 			formatversion: '2',
 		});
 
@@ -77,6 +77,31 @@ describe('field contract resolution', () => {
 
 		const cacheDir = process.env.MCP_CONTRACT_CACHE_DIR ?? '';
 		expect(existsSync(join(cacheDir, `${encodeURIComponent('test-wiki')}.json`))).toBe(true);
+	});
+
+	it('falls back to the legacy embeddable-contract action before the wiki is renamed', async () => {
+		clearContractCacheForTests();
+		const request = vi.fn().mockImplementation(async (params: { action?: string }) => {
+			if (params.action === 'embeddable-contract') {
+				return { embeddablecontract: { version: 3, hash: 'legacy', contract: fixtureCopy() } };
+			}
+			throw new Error('unknown action');
+		});
+		const { ctx } = contextWith(request);
+
+		const result = await ensureContract(ctx);
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.entry.hash).toBe('legacy');
+		}
+		expect(request).toHaveBeenNthCalledWith(1, {
+			action: 'libresciencetools-contract',
+			formatversion: '2',
+		});
+		expect(request).toHaveBeenNthCalledWith(2, {
+			action: 'embeddable-contract',
+			formatversion: '2',
+		});
 	});
 
 	it('serves the last-known-good contract as stale when a refresh fails', async () => {
@@ -91,7 +116,7 @@ describe('field contract resolution', () => {
 			expect(result.entry.status).toBe('stale');
 			expect(result.entry.hash).toBe(seeded.hash);
 		}
-		expect(request).toHaveBeenCalledTimes(1);
+		expect(request).toHaveBeenCalledTimes(2);
 	});
 
 	it('reports an unknown contract as upstream_failure when no last-known-good exists', async () => {
@@ -115,7 +140,7 @@ describe('field contract resolution', () => {
 		// Age the cached entry past the TTL.
 		(seeded as { fetchedAt: number }).fetchedAt = Date.now() - CONTRACT_TTL_MS - 1;
 		const request = vi.fn().mockResolvedValue({
-			embeddablecontract: { version: 3, hash: 'h2', contract: fixtureCopy() },
+			libresciencetoolscontract: { version: 3, hash: 'h2', contract: fixtureCopy() },
 		});
 		const { ctx } = contextWith(request);
 
@@ -131,7 +156,7 @@ describe('field contract resolution', () => {
 	it('rejects an unsupported contract version', async () => {
 		clearContractCacheForTests();
 		const request = vi.fn().mockResolvedValue({
-			embeddablecontract: { version: 2, hash: 'old', contract: fixtureCopy() },
+			libresciencetoolscontract: { version: 2, hash: 'old', contract: fixtureCopy() },
 		});
 		const { ctx } = contextWith(request);
 

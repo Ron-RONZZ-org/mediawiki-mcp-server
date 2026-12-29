@@ -51,7 +51,7 @@ import { readAuthPolicy, usesOAuthSignIn, type AuthPolicy } from '../runtime/aut
 import {
 	initFieldContractCache,
 	primeFieldContracts,
-} from '../tools/extensions/embeddable-content/fieldContract.ts';
+} from '../wikis/extensions/libresciencetools/fieldContract.ts';
 
 export function resolveMcpHostValidation(
 	host: string,

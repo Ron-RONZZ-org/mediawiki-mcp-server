@@ -2,20 +2,20 @@ import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
-import { ITEM_ID, argString } from './embeddableWrite.ts';
+import { ITEM_ID, argString } from '../../../wikis/extensions/libresciencetools/fieldValues.ts';
 import {
 	buildAddToolJsonSchema,
 	ensureContract,
 	prepareContractFields,
 	validateCreateFields,
-} from './fieldContract.ts';
+} from '../../../wikis/extensions/libresciencetools/fieldContract.ts';
 import {
 	collisionHitOf,
 	collisionHitResult,
 	duplicateHitOf,
 	duplicateHitResult,
 	unresolvedWriteResult,
-} from './embeddableAddOutcome.ts';
+} from '../../../wikis/extensions/libresciencetools/addFlowOutcome.ts';
 
 // The kind's fields are NOT declared here: the tool's JSON Schema is built
 // from the wiki's live field contract (action=embeddable-contract), so a field

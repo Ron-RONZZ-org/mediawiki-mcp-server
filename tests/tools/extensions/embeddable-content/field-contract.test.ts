@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import type { FlowContract } from '../../../../src/tools/extensions/embeddable-content/fieldContract.ts';
+import type { FlowContract } from '../../../../src/wikis/extensions/libresciencetools/fieldContract.ts';
 import { TEST_FIELD_CONTRACT } from '../../../fixtures/field-contract.ts';
 
 // The synthetic test fixture must validate against the published meta-schema
@@ -13,7 +13,7 @@ import { TEST_FIELD_CONTRACT } from '../../../fixtures/field-contract.ts';
 
 const contractDir = join(
 	dirname(fileURLToPath(import.meta.url)),
-	'../../../../src/tools/extensions/embeddable-content/contract',
+	'../../../../src/wikis/extensions/libresciencetools/contract',
 );
 
 const metaSchema = JSON.parse(

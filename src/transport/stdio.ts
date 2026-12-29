@@ -11,7 +11,7 @@ import { createAppState } from '../wikis/state.ts';
 import {
 	initFieldContractCache,
 	primeFieldContracts,
-} from '../tools/extensions/embeddable-content/fieldContract.ts';
+} from '../wikis/extensions/libresciencetools/fieldContract.ts';
 import { readAuthPolicy } from '../runtime/authShape.ts';
 import { StdioSignIn } from '../auth/stdioSignIn.ts';
 import { readMetrics } from '../runtime/metrics.ts';

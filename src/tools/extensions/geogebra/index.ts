@@ -1,6 +1,7 @@
 import type { ExtensionPack } from '../types.ts';
 import { createGeogebra } from './create-geogebra.ts';
 import { updateGeogebra } from './update-geogebra.ts';
+import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/libresciencetools/constant.ts';
 
 /**
  * GeoGebra: page tools. The page and its item facts are written by the wiki's
@@ -10,7 +11,7 @@ import { updateGeogebra } from './update-geogebra.ts';
  */
 export const geogebraPack: ExtensionPack = {
 	id: 'geogebra',
-	extensionNames: ['EmbeddableContent'],
+	extensionNames: LIBRESCIENCETOOLS_EXTENSION_NAMES,
 	tools: [createGeogebra, updateGeogebra],
 	wikiGate: {
 		tools: ['geogebra-create', 'geogebra-update'],

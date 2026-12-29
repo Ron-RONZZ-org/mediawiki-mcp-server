@@ -1,4 +1,4 @@
-import type { ContractDocument } from '../../src/tools/extensions/embeddable-content/fieldContract.ts';
+import type { ContractDocument } from '../../src/wikis/extensions/libresciencetools/fieldContract.ts';
 
 /**
  * A small hand-written test contract for the MCP's contract compiler.

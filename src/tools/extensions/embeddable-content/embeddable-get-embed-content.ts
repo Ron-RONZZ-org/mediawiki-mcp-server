@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
-import { ITEM_ID, LANGUAGE_CODE } from './embeddableWrite.ts';
+import { ITEM_ID, LANGUAGE_CODE } from '../../../wikis/extensions/libresciencetools/fieldValues.ts';
 
 const inputSchema = {
 	entityId: z

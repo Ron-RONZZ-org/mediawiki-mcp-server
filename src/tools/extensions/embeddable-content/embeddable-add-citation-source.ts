@@ -2,13 +2,13 @@ import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
-import { ITEM_ID, argString } from './embeddableWrite.ts';
+import { ITEM_ID, argString } from '../../../wikis/extensions/libresciencetools/fieldValues.ts';
 import {
 	buildAddToolJsonSchema,
 	ensureContract,
 	prepareContractFields,
 	validateCreateFields,
-} from './fieldContract.ts';
+} from '../../../wikis/extensions/libresciencetools/fieldContract.ts';
 import { UploadValidationError } from '../../../wikis/uploadDirs.ts';
 import { fetchLabels, resolveLanguage } from '../wikibase/wikibaseApi.ts';
 import {
@@ -17,7 +17,7 @@ import {
 	duplicateHitOf,
 	duplicateHitResult,
 	unresolvedWriteResult,
-} from './embeddableAddOutcome.ts';
+} from '../../../wikis/extensions/libresciencetools/addFlowOutcome.ts';
 
 interface AccessFileInput {
 	filepath?: string;

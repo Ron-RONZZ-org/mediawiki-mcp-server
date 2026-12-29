@@ -14,10 +14,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const contractDir = path.join(root, 'src/tools/extensions/embeddable-content/contract');
+const contractDir = path.join(root, 'src/wikis/extensions/libresciencetools/contract');
 const outPath = path.join(
 	root,
-	'src/tools/extensions/embeddable-content/generated/datasetContract.ts',
+	'src/wikis/extensions/libresciencetools/generated/datasetContract.ts',
 );
 
 const schema = JSON.parse(

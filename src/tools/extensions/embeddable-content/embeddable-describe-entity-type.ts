@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
-import { resolveVocabulary } from './embeddableVocabulary.ts';
-import { ensureContract } from './fieldContract.ts';
+import { resolveVocabulary } from '../../../wikis/extensions/libresciencetools/vocabulary.ts';
+import { ensureContract } from '../../../wikis/extensions/libresciencetools/fieldContract.ts';
 
 interface SourceFieldContract {
 	classes: {

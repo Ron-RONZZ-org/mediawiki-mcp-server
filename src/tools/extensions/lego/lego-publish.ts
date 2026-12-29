@@ -5,13 +5,13 @@ import type { ToolContext } from '../../../runtime/context.ts';
 import { fileExists } from '../../../wikis/fileExistence.ts';
 import { uploadedPayload } from '../../../wikis/fileUpload.ts';
 import { attachImageFacts } from '../../imageFacts.ts';
-import { argString } from '../embeddable-content/embeddableWrite.ts';
+import { argString } from '../../../wikis/extensions/libresciencetools/fieldValues.ts';
 import {
 	buildAddToolJsonSchema,
 	ensureContract,
 	prepareContractFields,
 	validateCreateFields,
-} from '../embeddable-content/fieldContract.ts';
+} from '../../../wikis/extensions/libresciencetools/fieldContract.ts';
 
 // The LEGO-set fields are NOT declared here: the tool's JSON Schema is built
 // from the wiki's live field contract (the lego flow of

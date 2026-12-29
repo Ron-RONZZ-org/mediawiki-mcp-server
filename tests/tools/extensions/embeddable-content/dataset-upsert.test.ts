@@ -10,7 +10,7 @@ import { assertStructuredData, assertStructuredError } from '../../../helpers/st
 
 const examplePath = join(
 	dirname(fileURLToPath(import.meta.url)),
-	'../../../../src/tools/extensions/embeddable-content/contract/dataset-manifest.example.json',
+	'../../../../src/wikis/extensions/libresciencetools/contract/dataset-manifest.example.json',
 );
 
 function example(): Record<string, unknown> {
