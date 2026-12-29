@@ -2,7 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { ToolContext } from '../../../runtime/context.ts';
 
 /**
- * Outcome helpers shared by the EmbeddableContent add tools. Each wiki API
+ * Outcome helpers shared by the LibreScienceTools add tools. Each wiki API
  * module (action=addsource, addsemanticentity, addspecialcontent) answers a
  * create the duplication guard refuses with
  * { duplicate: '1', duplicateOf, duplicateLabel, match } under its result

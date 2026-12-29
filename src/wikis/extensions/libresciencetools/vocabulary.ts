@@ -3,7 +3,7 @@ import type { ToolContext } from '../../../runtime/context.ts';
 
 /**
  * Property IDs the EmbeddableContent forms write, keyed by role. The keys
- * match the instance config the extension reads (EmbeddableContentConfig);
+ * match the instance config the extension reads (LibreScienceToolsConfig);
  * the IDs are the reference instance's, resolved and verified at runtime.
  */
 export interface EmbeddableVocabulary {

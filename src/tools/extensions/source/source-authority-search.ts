@@ -156,7 +156,7 @@ export const sourceAuthoritySearch: Tool<typeof inputSchema> = {
 		if (response.authoritysearch === undefined) {
 			return ctx.format.error(
 				'upstream_failure',
-				'The wiki did not answer action=authority-search — its EmbeddableContent version predates the module.',
+				'The wiki did not answer action=authority-search — its LibreScienceTools version predates the module.',
 			);
 		}
 		return ctx.format.ok(response.authoritysearch);
