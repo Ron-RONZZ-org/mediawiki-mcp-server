@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, vi } from 'vitest';
-import { datasetUpsert } from '../../../../src/tools/extensions/embeddable-content/dataset-upsert.ts';
+import { datasetUpsert } from '../../../../src/tools/extensions/dataset/dataset-upsert.ts';
 import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { contextOn, uploadDirsResolving } from '../../../helpers/fakeContext.ts';
 import { assertStructuredData, assertStructuredError } from '../../../helpers/structuredResult.ts';

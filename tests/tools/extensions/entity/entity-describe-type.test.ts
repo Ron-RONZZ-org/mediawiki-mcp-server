@@ -4,8 +4,8 @@ import { fakeContext } from '../../../helpers/fakeContext.ts';
 import { toolArgs } from '../../../helpers/toolArgs.ts';
 import { assertStructuredData } from '../../../helpers/structuredResult.ts';
 import { clearVocabularyCache } from '../../../../src/wikis/extensions/libresciencetools/vocabulary.ts';
-import { embeddableDescribeEntityType } from '../../../../src/tools/extensions/embeddable-content/embeddable-describe-entity-type.ts';
-import { vocabularyRequestResponse } from './vocabFixture.ts';
+import { entityDescribeType } from '../../../../src/tools/extensions/entity/entity-describe-type.ts';
+import { vocabularyRequestResponse } from '../../../wikis/extensions/libresciencetools/vocabFixture.ts';
 
 function contextWith() {
 	const mock = createMockMwn({
@@ -184,14 +184,11 @@ beforeEach(() => {
 	clearVocabularyCache();
 });
 
-describe('embeddable-describe-entity-type', () => {
+describe('entity-describe-type', () => {
 	it('reports the resolved property IDs and both flow families', async () => {
 		const ctx = contextWith();
 
-		const result = await embeddableDescribeEntityType.handle(
-			toolArgs(embeddableDescribeEntityType, {}),
-			ctx,
-		);
+		const result = await entityDescribeType.handle(toolArgs(entityDescribeType, {}), ctx);
 
 		const data = assertStructuredData(result);
 		expect(data.propertyIds.instanceOf).toBe('P1');
@@ -230,8 +227,8 @@ describe('embeddable-describe-entity-type', () => {
 	it('reports the semantic-entity kinds and their fields', async () => {
 		const ctx = contextWith();
 
-		const result = await embeddableDescribeEntityType.handle(
-			toolArgs(embeddableDescribeEntityType, { kind: 'semantic-entity' }),
+		const result = await entityDescribeType.handle(
+			toolArgs(entityDescribeType, { kind: 'semantic-entity' }),
 			ctx,
 		);
 
@@ -250,8 +247,8 @@ describe('embeddable-describe-entity-type', () => {
 	it('narrows to one family with kind', async () => {
 		const ctx = contextWith();
 
-		const result = await embeddableDescribeEntityType.handle(
-			toolArgs(embeddableDescribeEntityType, { kind: 'special-content' }),
+		const result = await entityDescribeType.handle(
+			toolArgs(entityDescribeType, { kind: 'special-content' }),
 			ctx,
 		);
 
@@ -261,14 +258,14 @@ describe('embeddable-describe-entity-type', () => {
 	});
 
 	it('is annotated as read-only', () => {
-		expect(embeddableDescribeEntityType.annotations.readOnlyHint).toBe(true);
+		expect(entityDescribeType.annotations.readOnlyHint).toBe(true);
 	});
 
 	it('reports the image-facts vocabulary and the license label map', async () => {
 		const ctx = contextWith();
 
-		const result = await embeddableDescribeEntityType.handle(
-			toolArgs(embeddableDescribeEntityType, { kind: 'image-facts' }),
+		const result = await entityDescribeType.handle(
+			toolArgs(entityDescribeType, { kind: 'image-facts' }),
 			ctx,
 		);
 

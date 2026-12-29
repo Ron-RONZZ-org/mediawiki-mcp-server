@@ -294,12 +294,14 @@ async function runChecks(client, botUsername) {
 	for (const name of expected) {
 		assert(names.includes(name), `tool advertised: ${name}`);
 	}
-	const extensionTools = names.filter(
-		(name) => name.startsWith('embeddable-') || name.startsWith('citation-'),
+	const extensionTools = names.filter((name) =>
+		['content-', 'source-', 'entity-', 'dataset-', 'citation-'].some((prefix) =>
+			name.startsWith(prefix),
+		),
 	);
 	assert(
 		extensionTools.length === 0,
-		'no EmbeddableContent/WikibaseCitation tools on a stock wiki',
+		'no LibreScienceTools/WikibaseCitation tools on a stock wiki',
 		`unexpectedly offered: ${extensionTools.join(', ')}`,
 	);
 

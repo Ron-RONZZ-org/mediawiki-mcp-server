@@ -36,9 +36,9 @@ const inputSchema = {
 } as const;
 
 export const datasetQuery: Tool<typeof inputSchema> = {
-	name: 'embeddable-dataset-query',
+	name: 'dataset-query',
 	description:
-		"Returns rows from the curated dataset store through the wiki's action=datasetquery. Filters by dataset_id, table_id, panel_key, column_key and a full-text search term, with pagination and json/csv output. The access tier is enforced by the wiki (public / registered / internal deny-by-default). Use embeddable-dataset-upsert to write; use cargo-query only for wikis that actually run the Cargo extension.",
+		"Returns rows from the curated dataset store through the wiki's action=datasetquery. Filters by dataset_id, table_id, panel_key, column_key and a full-text search term, with pagination and json/csv output. The access tier is enforced by the wiki (public / registered / internal deny-by-default). Use dataset-upsert to write; use cargo-query only for wikis that actually run the Cargo extension.",
 	inputSchema,
 	annotations: {
 		title: 'Query a curated dataset',

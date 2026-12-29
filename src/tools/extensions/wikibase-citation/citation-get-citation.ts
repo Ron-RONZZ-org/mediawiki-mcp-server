@@ -9,7 +9,7 @@ const inputSchema = {
 		.string()
 		.regex(ITEM_ID, 'An item ID, such as Q96')
 		.describe(
-			'The item to cite: a source item created via embeddable-add-citation-source, or any item the citation engine can format.',
+			'The item to cite: a source item created via source-add, or any item the citation engine can format.',
 		),
 	style: z
 		.enum(['json', 'apa', 'vancouver', 'bibtex', 'ris'])

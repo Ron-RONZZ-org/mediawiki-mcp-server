@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Projects the pinned dataset contract (contract/dataset-manifest.schema.json
 // + contract/dataset-store-fields.json, emitted by the ronzz-wikibase
-// EmbeddableContent extension) to the TypeScript constants the dataset tools
+// LibreScienceTools extension) to the TypeScript constants the dataset tools
 // use.
 //
 // CI runs this inside `preflight` and fails on `git diff --exit-code`, so a
 // hand-edited generated file, or a contract change without regeneration,
-// cannot land. `tests/tools/extensions/embeddable-content/dataset-contract.test.ts`
+// cannot land. `tests/tools/extensions/dataset/dataset-contract.test.ts`
 // checks the same at test time.
 
 const { execFileSync } = require('node:child_process');
@@ -57,7 +57,7 @@ const generatedLines = Object.entries(store.generated).map(
 const output = `// AUTO-GENERATED — do not edit by hand.
 //
 // Source: contract/dataset-manifest.schema.json + contract/dataset-store-fields.json,
-// emitted by the ronzz-wikibase EmbeddableContent extension
+// emitted by the ronzz-wikibase LibreScienceTools extension
 // (maintenance/emitDatasetContract.php). Refresh the pinned files first, then:
 //
 //   npm run gen:dataset-contract

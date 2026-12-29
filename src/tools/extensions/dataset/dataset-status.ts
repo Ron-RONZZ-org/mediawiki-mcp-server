@@ -4,16 +4,13 @@ import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
 
 const inputSchema = {
-	run_id: z
-		.string()
-		.min(1)
-		.describe('The run_id returned by embeddable-dataset-upsert in apply mode.'),
+	run_id: z.string().min(1).describe('The run_id returned by dataset-upsert in apply mode.'),
 } as const;
 
 export const datasetStatus: Tool<typeof inputSchema> = {
-	name: 'embeddable-dataset-status',
+	name: 'dataset-status',
 	description:
-		"Returns the state of a queued datasetApply job through the wiki's action=datasetstatus: status (ok, partial, failed, queued, running), the page title and revision, item IDs, row counts, warnings and the validation report. Use it after embeddable-dataset-upsert with mode='apply'.",
+		"Returns the state of a queued datasetApply job through the wiki's action=datasetstatus: status (ok, partial, failed, queued, running), the page title and revision, item IDs, row counts, warnings and the validation report. Use it after dataset-upsert with mode='apply'.",
 	inputSchema,
 	annotations: {
 		title: 'Read a dataset apply run',

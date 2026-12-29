@@ -94,7 +94,7 @@ async function loadManifest(
 }
 
 export const datasetUpsert: Tool<typeof inputSchema> = {
-	name: 'embeddable-dataset-upsert',
+	name: 'dataset-upsert',
 	description:
 		"Validates or applies a curated dataset manifest through the wiki's action=datasetupsert. The manifest is the shared contract emitted by the wiki (dataset-manifest.schema.json) and returned unchanged by pdf-figures-mcp extract_pdf_table, so the extractor's envelope can be passed as-is. mode='validate' runs the authoritative dry-run and writes nothing; mode='apply' saves the manifest, queues the datasetApply job and returns a run_id to poll with dataset-status. The tool enforces the contract version, the top-level shape, the apply-required fields and the 1 MB manifest cap before calling the wiki; the wiki remains the authoritative validator.",
 	inputSchema,

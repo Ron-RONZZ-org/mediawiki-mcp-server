@@ -3,9 +3,9 @@ import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { fakeContext } from '../../../helpers/fakeContext.ts';
 import { toolArgs } from '../../../helpers/toolArgs.ts';
 import { assertStructuredData, assertStructuredError } from '../../../helpers/structuredResult.ts';
-import { embeddableGetEmbedContent } from '../../../../src/tools/extensions/embeddable-content/embeddable-get-embed-content.ts';
+import { contentGetEmbed } from '../../../../src/tools/extensions/content/content-get-embed.ts';
 
-describe('embeddable-get-embed-content', () => {
+describe('content-get-embed', () => {
 	it('renders an item through the embed API and returns the fragment', async () => {
 		const mock = createMockMwn({
 			request: vi.fn().mockResolvedValue({
@@ -19,8 +19,8 @@ describe('embeddable-get-embed-content', () => {
 		});
 		const ctx = fakeContext({ mwn: async () => mock as never });
 
-		const result = await embeddableGetEmbedContent.handle(
-			toolArgs(embeddableGetEmbedContent, { entityId: 'Q777' }),
+		const result = await contentGetEmbed.handle(
+			toolArgs(contentGetEmbed, { entityId: 'Q777' }),
 			ctx,
 		);
 
@@ -44,8 +44,8 @@ describe('embeddable-get-embed-content', () => {
 		});
 		const ctx = fakeContext({ mwn: async () => mock as never });
 
-		await embeddableGetEmbedContent.handle(
-			toolArgs(embeddableGetEmbedContent, { entityId: 'Q777', output: 'json', language: 'fr' }),
+		await contentGetEmbed.handle(
+			toolArgs(contentGetEmbed, { entityId: 'Q777', output: 'json', language: 'fr' }),
 			ctx,
 		);
 
@@ -56,8 +56,8 @@ describe('embeddable-get-embed-content', () => {
 		const mock = createMockMwn({ request: vi.fn().mockResolvedValue({ success: 1 }) });
 		const ctx = fakeContext({ mwn: async () => mock as never });
 
-		const result = await embeddableGetEmbedContent.handle(
-			toolArgs(embeddableGetEmbedContent, { entityId: 'Q999' }),
+		const result = await contentGetEmbed.handle(
+			toolArgs(contentGetEmbed, { entityId: 'Q999' }),
 			ctx,
 		);
 
@@ -65,6 +65,6 @@ describe('embeddable-get-embed-content', () => {
 	});
 
 	it('is annotated as read-only', () => {
-		expect(embeddableGetEmbedContent.annotations.readOnlyHint).toBe(true);
+		expect(contentGetEmbed.annotations.readOnlyHint).toBe(true);
 	});
 });

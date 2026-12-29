@@ -6,7 +6,7 @@ import { isErrnoException } from '../errors/isErrnoException.ts';
 
 /**
  * Optional semantic image facts an upload can carry. On wikis running the
- * ronzz-wikibase EmbeddableContent extension these become the sitelinked
+ * ronzz-wikibase LibreScienceTools extension these become the sitelinked
  * image item's statements (license, image author, additional license
  * information, source URL) — the same facts Special:Upload writes for form
  * uploads. Other wikis answer `badvalue` for the action and the upload
@@ -23,7 +23,7 @@ export const imageFactsSchema = {
 		.regex(/^Q[1-9]\d*$/)
 		.optional()
 		.describe(
-			'Licence item ID (Q<n>): for own work, the wiki\'s default licence item. Resolve a licence label to its Q-id with embeddable-describe-entity-type(kind="image-facts") or wikibase-search-entities first.',
+			'Licence item ID (Q<n>): for own work, the wiki\'s default licence item. Resolve a licence label to its Q-id with entity-describe-type(kind="image-facts") or wikibase-search-entities first.',
 		),
 	author: z
 		.string()
@@ -46,7 +46,7 @@ export const imageFactsSchema = {
 		.regex(/^Q[1-9]\d*$/)
 		.optional()
 		.describe(
-			'Rights-basis item ID (Q<n>) — the legal ground for the reproduction, written as its own statement. Resolve the label with embeddable-describe-entity-type(kind="image-facts") rightBasis map. Citation exception and author permission also add the File-page notice and the default additional license information; a licence/PD/own-work basis records the basis only.',
+			'Rights-basis item ID (Q<n>) — the legal ground for the reproduction, written as its own statement. Resolve the label with entity-describe-type(kind="image-facts") rightBasis map. Citation exception and author permission also add the File-page notice and the default additional license information; a licence/PD/own-work basis records the basis only.',
 		),
 	sourceEntity: z
 		.string()

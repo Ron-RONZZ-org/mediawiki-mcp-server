@@ -164,10 +164,10 @@ const inputSchema = {
 		),
 } as const;
 
-export const embeddableDescribeEntityType: Tool<typeof inputSchema> = {
-	name: 'embeddable-describe-entity-type',
+export const entityDescribeType: Tool<typeof inputSchema> = {
+	name: 'entity-describe-type',
 	description:
-		'Returns the field tables, resolved property IDs and a ready-to-submit example for the EmbeddableContent Add* flows, as the discovery counterpart of embeddable-add-special-content, embeddable-add-citation-source and embeddable-add-semantic-entity. Enabled only when the wiki has the EmbeddableContent extension.\n\nCall this before the add tools to see exactly which fields a kind or class exposes, which properties they are stored on (resolved on this wiki), and a JSON example of a full submission. The image-facts section returns the license label => Q-id map, so an upload can resolve a license without a fuzzy entity search.',
+		'Returns the field tables, resolved property IDs and a ready-to-submit example for the EmbeddableContent Add* flows, as the discovery counterpart of content-add, source-add and entity-add. Enabled only when the wiki has the LibreScienceTools extension.\n\nCall this before the add tools to see exactly which fields a kind or class exposes, which properties they are stored on (resolved on this wiki), and a JSON example of a full submission. The image-facts section returns the license label => Q-id map, so an upload can resolve a license without a fuzzy entity search.',
 	inputSchema,
 	annotations: {
 		title: 'Describe entity type',

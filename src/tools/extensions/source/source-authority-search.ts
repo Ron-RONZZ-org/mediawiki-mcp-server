@@ -81,10 +81,10 @@ const inputSchema = {
 		.describe('For a website/web-page URL, fetch its metadata (default true).'),
 } as const;
 
-export const embeddableAuthoritySearch: Tool<typeof inputSchema> = {
-	name: 'embeddable-authority-search',
+export const sourceAuthoritySearch: Tool<typeof inputSchema> = {
+	name: 'source-authority-search',
 	description:
-		"Read-only authority search using the wiki's own AddSource/AddPerson cascade (Wikidata, OpenAlex, Crossref, Open Library, ORCID, dblp, YouTube): finds candidates for a citation source, person, collective, or software, with the same SSRF/rate-limit/class-scope policy as the browser forms. It never writes.\n\nkind=work searches citation sources (use class to scope the Wikidata search; doi/isbn/youtubeUrl/url are direct lookups); kind=person searches authors (orcid/viaf/isni are direct lookups); kind=entity searches collectives/organisations (publishers, journals); kind=software searches software. mode=harvest with a wikidataId expands the selected record (including its authors). resolveLocal=true adds a `local` block with publisher/journal/author/place candidates from this wiki; `exact=false` means a fuzzy match — confirm it before using the Q-id. The response's `suggestedAddFields` can be passed to embeddable-add-citation-source or embeddable-add-semantic-entity after missing author/publisher/journal entities are resolved or created.",
+		"Read-only authority search using the wiki's own AddSource/AddPerson cascade (Wikidata, OpenAlex, Crossref, Open Library, ORCID, dblp, YouTube): finds candidates for a citation source, person, collective, or software, with the same SSRF/rate-limit/class-scope policy as the browser forms. It never writes.\n\nkind=work searches citation sources (use class to scope the Wikidata search; doi/isbn/youtubeUrl/url are direct lookups); kind=person searches authors (orcid/viaf/isni are direct lookups); kind=entity searches collectives/organisations (publishers, journals); kind=software searches software. mode=harvest with a wikidataId expands the selected record (including its authors). resolveLocal=true adds a `local` block with publisher/journal/author/place candidates from this wiki; `exact=false` means a fuzzy match — confirm it before using the Q-id. The response's `suggestedAddFields` can be passed to source-add or entity-add after missing author/publisher/journal entities are resolved or created.",
 	inputSchema,
 	annotations: {
 		title: 'Search external authorities',
