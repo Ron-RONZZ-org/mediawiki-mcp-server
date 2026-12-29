@@ -2,13 +2,13 @@ import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
-import { argString } from '../embeddable-content/embeddableWrite.ts';
+import { argString } from '../../../wikis/extensions/libresciencetools/fieldValues.ts';
 import {
 	buildAddToolJsonSchema,
 	ensureContract,
 	prepareContractFields,
 	validateClearField,
-} from '../embeddable-content/fieldContract.ts';
+} from '../../../wikis/extensions/libresciencetools/fieldContract.ts';
 
 const inputSchema = {
 	clear: z

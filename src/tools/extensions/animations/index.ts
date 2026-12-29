@@ -1,6 +1,7 @@
 import type { ExtensionPack } from '../types.ts';
 import { createAnimation } from './create-animation.ts';
 import { updateAnimation } from './update-animation.ts';
+import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/libresciencetools/constant.ts';
 
 /**
  * Animation: page tools. The Animations extension renders/serves the page;
@@ -11,6 +12,6 @@ import { updateAnimation } from './update-animation.ts';
  */
 export const animationsPack: ExtensionPack = {
 	id: 'animation',
-	extensionNames: ['EmbeddableContent'],
+	extensionNames: LIBRESCIENCETOOLS_EXTENSION_NAMES,
 	tools: [createAnimation, updateAnimation],
 };

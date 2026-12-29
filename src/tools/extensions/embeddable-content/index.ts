@@ -9,12 +9,13 @@ import { embeddableAuthoritySearch } from './embeddable-authority-search.ts';
 import { datasetUpsert } from './dataset-upsert.ts';
 import { datasetQuery } from './dataset-query.ts';
 import { datasetStatus } from './dataset-status.ts';
+import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/libresciencetools/constant.ts';
 
 // `invalidentity` is shared with the WikibaseCitation API (ApiCitation returns
 // the same code); declared here once so the two packs do not claim it twice.
 export const embeddableContentPack: ExtensionPack = {
 	id: 'embeddable',
-	extensionNames: ['EmbeddableContent'],
+	extensionNames: LIBRESCIENCETOOLS_EXTENSION_NAMES,
 	tools: [
 		embeddableAddSpecialContent,
 		embeddableAddCitationSource,

@@ -2,7 +2,7 @@
  * The reference instance's vocabulary (librescience.org, verified
  * 2026-08-30), as the wbgetentities response the resolver expects. Kept in
  * step with the DEFAULT_* tables in
- * src/tools/extensions/embeddable-content/embeddableVocabulary.ts — a drift
+ * src/wikis/extensions/libresciencetools/vocabulary.ts — a drift
  * between the two fails the vocabulary tests on purpose.
  */
 export const VOCABULARY_ENTITIES: Record<

@@ -9,7 +9,7 @@ import type { SharedContext, ToolContext } from '../../../runtime/context.ts';
 import { WIKI_ARG_DESCRIPTION } from '../../../runtime/wikiArg.ts';
 import { logger } from '../../../runtime/logger.ts';
 import { errorMessage } from '../../../errors/errorMessage.ts';
-import { resolveItemIdOrLabel } from './embeddableWrite.ts';
+import { resolveItemIdOrLabel } from './fieldValues.ts';
 
 /** The contract shape version this client compiles. */
 export const CONTRACT_VERSION = 3;
@@ -333,39 +333,80 @@ function persistContract(entry: CompiledContract): void {
 	}
 }
 
-interface FetchResponse {
-	embeddablecontract?: {
-		version?: unknown;
-		hash?: unknown;
-		contract?: unknown;
-	};
+interface ContractPayload {
+	version?: unknown;
+	hash?: unknown;
+	contract?: unknown;
 }
+
+interface FetchResponse {
+	libresciencetoolscontract?: ContractPayload;
+	embeddablecontract?: ContractPayload;
+}
+
+interface ContractActionSpec {
+	readonly action: string;
+	readonly key: 'libresciencetoolscontract' | 'embeddablecontract';
+}
+
+// The renamed extension serves `libresciencetools-contract`; wikis still on the
+// old extension name answer `embeddable-contract`. Keep the legacy action as a
+// fallback until every configured wiki runs the renamed extension.
+const CONTRACT_ACTIONS: readonly ContractActionSpec[] = [
+	{ action: 'libresciencetools-contract', key: 'libresciencetoolscontract' },
+	{ action: 'embeddable-contract', key: 'embeddablecontract' },
+];
+
+// Which action a wiki answered; avoids re-paying the fallback on every refresh.
+const workingActions = new Map<string, ContractActionSpec>();
 
 interface Requesting {
 	request: (params: Record<string, string>) => Promise<unknown>;
 }
 
-async function fetchAndInstall(mwn: Requesting, wikiKey: string): Promise<CompiledContract> {
-	const response = (await mwn.request({
-		action: 'embeddable-contract',
-		formatversion: '2',
-	})) as FetchResponse;
-	const payload = response?.embeddablecontract;
-	if (payload === undefined || payload === null || typeof payload !== 'object') {
-		throw new Error(
-			'the wiki did not answer action=embeddable-contract — its EmbeddableContent version may predate it',
-		);
+async function fetchContractPayload(
+	mwn: Requesting,
+	wikiKey: string,
+): Promise<{ payload: ContractPayload; spec: ContractActionSpec }> {
+	const preferred = workingActions.get(wikiKey);
+	const ordered =
+		preferred === undefined
+			? CONTRACT_ACTIONS
+			: [preferred, ...CONTRACT_ACTIONS.filter((spec) => spec !== preferred)];
+	let lastError: unknown;
+	for (const spec of ordered) {
+		try {
+			const response = (await mwn.request({
+				action: spec.action,
+				formatversion: '2',
+			})) as FetchResponse | undefined;
+			const payload = response?.[spec.key];
+			if (payload !== undefined && payload !== null && typeof payload === 'object') {
+				workingActions.set(wikiKey, spec);
+				return { payload, spec };
+			}
+			lastError = new Error(
+				`the wiki did not answer action=${spec.action} — its LibreScienceTools version may predate it`,
+			);
+		} catch (error) {
+			lastError = error;
+		}
 	}
+	throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+async function fetchAndInstall(mwn: Requesting, wikiKey: string): Promise<CompiledContract> {
+	const { payload, spec } = await fetchContractPayload(mwn, wikiKey);
 	if (payload.version !== CONTRACT_VERSION) {
 		throw new Error(
 			`contract version ${String(payload.version)} is not supported (this MCP supports ${CONTRACT_VERSION})`,
 		);
 	}
 	if (typeof payload.hash !== 'string') {
-		throw new Error('action=embeddable-contract response carries no hash');
+		throw new Error(`action=${spec.action} response carries no hash`);
 	}
 	if (typeof payload.contract !== 'object' || payload.contract === null) {
-		throw new Error('action=embeddable-contract response carries no contract');
+		throw new Error(`action=${spec.action} response carries no contract`);
 	}
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- contract shape validated by compileContract
 	const compiled = compileContract(
@@ -473,6 +514,7 @@ export function seedContractForTests(
 
 /** Test seam: drops every cached contract and wipes the cache dir (callers re-seed). */
 export function clearContractCacheForTests(): void {
+	workingActions.clear();
 	contracts.clear();
 	loadedDisk = false;
 	cacheDir = undefined;

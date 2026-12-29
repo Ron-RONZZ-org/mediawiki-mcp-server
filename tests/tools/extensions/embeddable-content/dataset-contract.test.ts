@@ -10,7 +10,7 @@ import {
 	DATASET_REQUIRED_FOR_APPLY,
 	DATASET_REQUIRED_FOR_VALIDATE,
 	DATASET_STORE_FIELDS,
-} from '../../../../src/tools/extensions/embeddable-content/generated/datasetContract.ts';
+} from '../../../../src/wikis/extensions/libresciencetools/generated/datasetContract.ts';
 
 // The cross-language half of the dataset contract: the pinned JSON Schema and
 // the golden example must validate, and the generated TypeScript constants
@@ -21,7 +21,7 @@ import {
 const contract = (name: string): string =>
 	join(
 		dirname(fileURLToPath(import.meta.url)),
-		'../../../../src/tools/extensions/embeddable-content/contract',
+		'../../../../src/wikis/extensions/libresciencetools/contract',
 		name,
 	);
 

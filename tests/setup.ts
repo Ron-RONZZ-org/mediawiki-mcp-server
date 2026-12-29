@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { seedContractForTests } from '../src/tools/extensions/embeddable-content/fieldContract.ts';
+import { seedContractForTests } from '../src/wikis/extensions/libresciencetools/fieldContract.ts';
 import { TEST_FIELD_CONTRACT } from './fixtures/field-contract.ts';
 
 // Silence logger output during vitest runs so structured JSON lines
