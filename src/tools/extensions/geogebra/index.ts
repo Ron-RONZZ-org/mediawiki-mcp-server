@@ -5,8 +5,8 @@ import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/lib
 
 /**
  * GeoGebra: page tools. The page and its item facts are written by the wiki's
- * generic `action=addmediainfo` module (EmbeddableContent); the GeoGebra
- * extension registers the namespace. The pack is gated on EmbeddableContent
+ * generic `action=addmediainfo` module (LibreScienceTools); the GeoGebra
+ * extension registers the namespace. The pack is gated on LibreScienceTools
  * (the API) and on the GeoGebra extension (the namespace).
  */
 export const geogebraPack: ExtensionPack = {

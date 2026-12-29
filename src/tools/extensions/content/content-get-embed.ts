@@ -9,7 +9,7 @@ const inputSchema = {
 		.string()
 		.regex(ITEM_ID, 'An item ID, such as Q100')
 		.describe(
-			'The item to render: a quotation, code snippet or mathematical expression item created via content-add, or any EmbeddableContent item.',
+			'The item to render: a quotation, code snippet or mathematical expression item created via content-add, or any LibreScienceTools item.',
 		),
 	output: z
 		.enum(['html', 'json'])
@@ -39,7 +39,7 @@ interface EmbedResponse {
 export const contentGetEmbed: Tool<typeof inputSchema> = {
 	name: 'content-get-embed',
 	description:
-		"Renders one EmbeddableContent item through the wiki's embed API (the same renderer as Special:Embed and the Copy embed code snippet) and returns the rendered fragment, its kind, title and language. Enabled only when the wiki has the LibreScienceTools extension.\n\nThis is the read counterpart of content-add: it is how an agent sees what an item actually renders as before pasting the embed snippet onto a page. For the item's statements instead of its rendering, use wikibase-get-entity.",
+		"Renders one LibreScienceTools item through the wiki's embed API (the same renderer as Special:Embed and the Copy embed code snippet) and returns the rendered fragment, its kind, title and language. Enabled only when the wiki has the LibreScienceTools extension.\n\nThis is the read counterpart of content-add: it is how an agent sees what an item actually renders as before pasting the embed snippet onto a page. For the item's statements instead of its rendering, use wikibase-get-entity.",
 	inputSchema,
 	annotations: {
 		title: 'Get embed content',

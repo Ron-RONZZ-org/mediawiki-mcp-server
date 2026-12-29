@@ -42,7 +42,7 @@ interface ImageFactsFieldContract {
  * Fetches the image-facts vocabulary from the wiki's own
  * action=imagefacts-fields endpoint: the image class/property ids and the
  * preseeded license label => Q-id map. Returns undefined on a wiki whose
- * EmbeddableContent predates the endpoint.
+ * LibreScienceTools predates the endpoint.
  */
 async function fetchImageFacts(ctx: ToolContext): Promise<ImageFactsFieldContract | undefined> {
 	const mwn = await ctx.mwn();

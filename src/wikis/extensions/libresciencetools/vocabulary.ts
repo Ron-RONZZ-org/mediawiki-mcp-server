@@ -2,7 +2,7 @@ import type { Mwn } from 'mwn';
 import type { ToolContext } from '../../../runtime/context.ts';
 
 /**
- * Property IDs the EmbeddableContent forms write, keyed by role. The keys
+ * Property IDs the LibreScienceTools forms write, keyed by role. The keys
  * match the instance config the extension reads (LibreScienceToolsConfig);
  * the IDs are the reference instance's, resolved and verified at runtime.
  */
@@ -369,7 +369,7 @@ async function resolveByIds(
 		if (hit !== undefined) {
 			resolved.set(path, hit);
 		} else {
-			ctx.logger.warning('EmbeddableContent vocabulary entry not resolvable on this wiki', {
+			ctx.logger.warning('LibreScienceTools vocabulary entry not resolvable on this wiki', {
 				label,
 				type,
 			});

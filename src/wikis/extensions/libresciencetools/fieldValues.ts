@@ -203,7 +203,7 @@ export function stripMathDelimiters(payload: string): string {
  * first, then carriage returns, newlines and tabs become the literal
  * sequences `\r`, `\n`, `\t`. The wiki decodes at render time — the
  * embed renderers and the {{#content:Qxx}} decoder function. Mirrors
- * EmbeddableContent's PayloadCodec::escape.
+ * LibreScienceTools's PayloadCodec::escape.
  */
 export function escapePayload(payload: string): string {
 	return payload
