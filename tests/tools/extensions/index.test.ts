@@ -22,6 +22,7 @@ describe('extensionPacks', () => {
 			'source',
 			'entity',
 			'dataset',
+			'llm-context',
 			'law',
 			'citation',
 			'animation',
@@ -92,6 +93,11 @@ describe('extensionPacks', () => {
 	it('exposes the entity pack tools', () => {
 		const pack = extensionPacks.find((p) => p.id === 'entity');
 		expect(pack?.tools.map((t) => t.name)).toEqual(['entity-add', 'entity-describe-type']);
+	});
+
+	it('exposes the llm-context pack tools', () => {
+		const pack = extensionPacks.find((p) => p.id === 'llm-context');
+		expect(pack?.tools.map((t) => t.name)).toEqual(['llm-context-get']);
 	});
 
 	it('exposes the dataset pack tools', () => {

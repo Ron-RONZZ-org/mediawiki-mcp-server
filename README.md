@@ -158,6 +158,12 @@ The Add\* forms of the [LibreScienceTools](https://librescience.org) (formerly E
 | `dataset-status` | Read a queued `datasetApply` run by `run_id` (`action=datasetstatus`): status, page revision, item IDs, row counts, warnings, validation report. |
 | `dataset-query` | Read rows from the curated dataset store (`action=datasetquery`), filtered by `dataset_id`, `table_id`, `panel_key`, `column_key` and a full-text term, with pagination and `json`/`csv` output. The wiki enforces the access tier. |
 
+**`llm-context` pack — self-service LLM context**
+
+| Name | Description |
+|---|---|
+| `llm-context-get` | Returns the LLM context of a wiki page or a Source item through the wiki's `action=llmcontext`: expanded page wikitext (templates, parser functions, nested `<ref>` citations, Source citation, File: media link) or a Source item's canonical text (APA citation, page/section outline and ranges, optional media manifest), under the session account's read rights. |
+
 **[Animations](https://www.mediawiki.org/wiki/Extension:Animations) (with LibreScienceTools)**
 
 The animation page is content (a complete HTML document in the `Animation:` namespace, served into a sandboxed iframe); the semantic item and its authorship facts live in LibreScienceTools. These tools create/update both in one call through the wiki's `action=addanimation` module, so the page, the sitelinked item (label `<leaf> (Animation)`, `instance of animation`) and the facts cannot drift. Gated on the LibreScienceTools extension.

@@ -8,6 +8,7 @@ import { contentPack } from './content/index.ts';
 import { sourcePack } from './source/index.ts';
 import { entityPack } from './entity/index.ts';
 import { datasetPack } from './dataset/index.ts';
+import { llmContextPack } from './llm-context/index.ts';
 import { lawPack } from './law/index.ts';
 import { wikibaseCitationPack } from './wikibase-citation/index.ts';
 import { animationsPack } from './animations/index.ts';
@@ -110,6 +111,7 @@ export const extensionPacks: readonly ExtensionPack[] = [
 	sourcePack,
 	entityPack,
 	datasetPack,
+	llmContextPack,
 	lawPack,
 	wikibaseCitationPack,
 	animationsPack,
