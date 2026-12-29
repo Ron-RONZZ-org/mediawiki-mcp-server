@@ -86,6 +86,31 @@ function buildContext(deps: ReconcileDeps): ReconcileContext {
 	};
 }
 
+function rulesFor(deps: ReconcileDeps): readonly ToolGatingRule[] {
+	return [
+		...STATIC_RULES,
+		...declaredRules(deps.descriptors),
+		...buildExtensionRules(deps.extensionPacks),
+	];
+}
+
+/**
+ * The tool names the current gates leave offered — what `tools/list` returns.
+ * Evaluated without a live server instance, so a watcher can tell when the
+ * offered set has changed since the client last asked (a wiki probe that
+ * failed at connect time and succeeds later flips the whole extension surface
+ * back on).
+ */
+export async function enabledToolNames(deps: ReconcileDeps): Promise<ReadonlySet<string>> {
+	const ctx = buildContext(deps);
+	const desired = await computeDesiredEnabledState(
+		deps.descriptors.map((descriptor) => descriptor.name),
+		ctx,
+		rulesFor(deps),
+	);
+	return new Set([...desired].filter(([, enabled]) => enabled).map(([name]) => name));
+}
+
 export async function computeDesiredEnabledState(
 	toolNames: Iterable<string>,
 	ctx: ReconcileContext,
@@ -119,12 +144,7 @@ export async function reconcileTools(
 	deps: ReconcileDeps,
 ): Promise<void> {
 	const ctx = buildContext(deps);
-	const rules = [
-		...STATIC_RULES,
-		...declaredRules(deps.descriptors),
-		...buildExtensionRules(deps.extensionPacks),
-	];
-	const desired = await computeDesiredEnabledState(tools.keys(), ctx, rules);
+	const desired = await computeDesiredEnabledState(tools.keys(), ctx, rulesFor(deps));
 	for (const [name, shouldEnable] of desired) {
 		toggle(tools.get(name), shouldEnable);
 	}

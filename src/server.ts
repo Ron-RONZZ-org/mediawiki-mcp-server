@@ -3,7 +3,8 @@ import type { RegisteredTool } from '@modelcontextprotocol/server';
 import { createRequire } from 'node:module';
 import { allTools, registerAllTools } from './tools/index.ts';
 import { registerAllResources } from './resources/index.ts';
-import { reconcileTools } from './runtime/reconcile.ts';
+import { reconcileTools, type ReconcileDeps } from './runtime/reconcile.ts';
+import { watchGates } from './runtime/gateWatch.ts';
 import { extensionPacks } from './tools/extensions/index.ts';
 import type { SharedContext } from './runtime/context.ts';
 
@@ -36,6 +37,13 @@ export interface ChangePublisher {
 
 export interface CreateServerOptions {
 	publisher?: ChangePublisher;
+	/**
+	 * Watch the gates and re-apply them whenever the offered tool set changes.
+	 * For a long-lived instance (the stdio transport); HTTP builds a server per
+	 * request and watches at the app level instead. Off by default so a
+	 * per-request instance never owns a timer.
+	 */
+	watchGates?: boolean;
 }
 
 // Everything cacheable here changes only when a reconcile pass runs (a wiki is
@@ -87,14 +95,14 @@ export const createServer = async (
 	};
 
 	const tools = new Map<string, RegisteredTool>();
-	const applyGates = (): Promise<void> =>
-		reconcileTools(tools, {
-			wikiRegistry: ctx.wikis,
-			transport: ctx.auth.transport,
-			wikiProbe: ctx.wikiProbe,
-			extensionPacks,
-			descriptors: allTools,
-		});
+	const gateDeps = (): ReconcileDeps => ({
+		wikiRegistry: ctx.wikis,
+		transport: ctx.auth.transport,
+		wikiProbe: ctx.wikiProbe,
+		extensionPacks,
+		descriptors: allTools,
+	});
+	const applyGates = (): Promise<void> => reconcileTools(tools, gateDeps());
 	// The reconcile callback add-wiki / remove-wiki invoke: re-gate, then tell
 	// clients the wiki resource list (and with it the tool list) may have
 	// changed.
@@ -115,6 +123,21 @@ export const createServer = async (
 	// publish would fan change events out to unrelated clients on every
 	// request.
 	await applyGates();
+
+	if (options.watchGates === true) {
+		// A wiki probe that was failing when this instance was built keeps the
+		// extension tools off until the next reconcile; the watcher re-gates as
+		// soon as the probe answers again (RegisteredTool toggles announce
+		// themselves), and stops with the connection.
+		const watch = watchGates(gateDeps(), () => {
+			void applyGates();
+		});
+		const closeWatcher = server.server.onclose;
+		server.server.onclose = (): void => {
+			watch.stop();
+			closeWatcher?.();
+		};
+	}
 
 	return server;
 };

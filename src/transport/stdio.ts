@@ -49,7 +49,10 @@ async function main(): Promise<void> {
 	// modern-pinned connection the entry rewrites outbound change
 	// notifications onto its subscriptions/listen streams — so the default
 	// change publisher in createServer covers both eras here.
-	const handle = serveStdio(() => createServer(ctx), {
+	// One instance serves the connection's lifetime, so it owns the gate watcher:
+	// a wiki that was unreachable at connect time must not keep the extension
+	// tools off for the whole session.
+	const handle = serveStdio(() => createServer(ctx, { watchGates: true }), {
 		onerror: (error) => logger.error(`stdio serving error: ${error.message}`),
 	});
 

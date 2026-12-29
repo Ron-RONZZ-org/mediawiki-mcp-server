@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { WikiProbeImpl } from '../../src/wikis/wikiProbe.ts';
+import { HttpStatusError } from '../../src/outbound/httpFetch.ts';
 import type { WikiRegistry } from '../../src/wikis/wikiRegistry.ts';
 import type { WikiConfig } from '../../src/config/loadConfig.ts';
 import type { MwnProvider } from '../../src/wikis/mwnProvider.ts';
@@ -53,6 +54,9 @@ async function has(probe: WikiProbeImpl, wikiKey: string, extension: string): Pr
 
 // The anonymous siteinfo request, answering as each test arranges.
 let request: Mock;
+
+// Retry backoff, stubbed so the transient-failure tests do not sleep.
+const noSleep = async (): Promise<void> => {};
 
 beforeEach(() => {
 	request = vi.fn();
@@ -209,14 +213,86 @@ describe('WikiProbeImpl', () => {
 		// catch and resolve as a `failed` entry, exactly like any other failure.
 		const abortError = new Error('The operation was aborted');
 		abortError.name = 'TimeoutError';
-		request.mockRejectedValueOnce(abortError);
+		request.mockRejectedValue(abortError);
 		const clock = fakeClock();
-		const probe = new WikiProbeImpl(makeRegistry({ a: baseWiki }), noSessions, request, clock.now);
+		const probe = new WikiProbeImpl(
+			makeRegistry({ a: baseWiki }),
+			noSessions,
+			request,
+			clock.now,
+			noSleep,
+		);
 
 		expect(await has(probe, 'a', 'SemanticMediaWiki')).toBe(false);
 		const result = await probe.inspect('a');
 		expect(result.reachable).toBe(false);
 		expect(result.extensions.size).toBe(0);
+	});
+
+	it('retries a rate-limited probe once, then reports the wiki as it answers', async () => {
+		request
+			.mockRejectedValueOnce(new HttpStatusError(429, 'https://test.wiki/w/api.php', 'slow down'))
+			.mockResolvedValueOnce({ query: { extensions: [{ name: 'Cargo' }] } });
+		const clock = fakeClock();
+		const sleep = vi.fn(async () => {});
+		const probe = new WikiProbeImpl(
+			makeRegistry({ a: baseWiki }),
+			noSessions,
+			request,
+			clock.now,
+			sleep,
+		);
+
+		const result = await probe.inspect('a');
+
+		expect(result.reachable).toBe(true);
+		expect(result.extensions.has('Cargo')).toBe(true);
+		expect(request).toHaveBeenCalledTimes(2);
+		expect(sleep).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not retry a failure that will not improve by asking again', async () => {
+		request.mockRejectedValueOnce(new Error('network down'));
+		const clock = fakeClock();
+		const sleep = vi.fn(async () => {});
+		const probe = new WikiProbeImpl(
+			makeRegistry({ a: baseWiki }),
+			noSessions,
+			request,
+			clock.now,
+			sleep,
+		);
+
+		expect((await probe.inspect('a')).reachable).toBe(false);
+		expect(request).toHaveBeenCalledTimes(1);
+		expect(sleep).not.toHaveBeenCalled();
+	});
+
+	it('keeps the last answer of a wiki that answered before a probe failed', async () => {
+		// A rate limit or a timeout is a blip, not a stripped-down wiki: the
+		// extension set the last successful probe read must survive it, so the
+		// extension tools stay offered while the failure TTL runs out.
+		request
+			.mockResolvedValueOnce({
+				query: { extensions: [{ name: 'WikibaseRepository' }, { name: 'EmbeddableContent' }] },
+			})
+			.mockRejectedValueOnce(new Error('network down'));
+		const clock = fakeClock();
+		const probe = new WikiProbeImpl(makeRegistry({ a: baseWiki }), noSessions, request, clock.now);
+
+		expect(await has(probe, 'a', 'WikibaseRepository')).toBe(true);
+		clock.advance(60 * 60 * 1000 + 1); // past the success TTL → re-probe fails
+		const failed = await probe.inspect('a');
+
+		expect(failed.reachable).toBe(false);
+		expect([...failed.extensions].sort()).toEqual(['EmbeddableContent', 'WikibaseRepository']);
+
+		// ...and the next successful probe is still the source of truth.
+		clock.advance(60 * 1000 + 1);
+		request.mockResolvedValueOnce({ query: { extensions: [{ name: 'Cargo' }] } });
+		const recovered = await probe.inspect('a');
+		expect(recovered.reachable).toBe(true);
+		expect([...recovered.extensions]).toEqual(['Cargo']);
 	});
 
 	it('returns false when the wiki key is unknown', async () => {
@@ -458,9 +534,10 @@ describe('WikiProbeImpl', () => {
 			expect((await probe.inspect('a')).contentNamespaces).toBeUndefined();
 		});
 
-		// Links stay public through a blip, while the extension tools follow the
-		// wiki's current state.
-		it('keeps the identity it last read when a refetch fails', async () => {
+		// Links stay public and the extension tools stay offered through a blip:
+		// a failed probe keeps both the identity and the extension set it last
+		// read, and `reachable: false` marks it stale.
+		it('keeps the identity and extension set it last read when a refetch fails', async () => {
 			request
 				.mockResolvedValueOnce({
 					query: { extensions: [{ name: 'Cargo' }], general: { server: 'https://public.example' } },
@@ -482,7 +559,7 @@ describe('WikiProbeImpl', () => {
 			const result = await probe.inspect('a');
 
 			expect(result.reachable).toBe(false);
-			expect(result.extensions.size).toBe(0);
+			expect([...result.extensions]).toEqual(['Cargo']);
 			expect(result.server).toBe('https://public.example');
 		});
 	});

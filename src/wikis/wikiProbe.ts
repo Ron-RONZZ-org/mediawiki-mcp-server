@@ -1,4 +1,4 @@
-import type { makeApiRequest } from '../outbound/httpFetch.ts';
+import { HttpStatusError, type makeApiRequest } from '../outbound/httpFetch.ts';
 import type { WikiRegistry } from './wikiRegistry.ts';
 import type { MwnProvider } from './mwnProvider.ts';
 import type { WikiConfig } from '../config/loadConfig.ts';
@@ -20,7 +20,33 @@ const TTL_FAILURE_MS = 60 * 1000; // 60 seconds
 // blackholed wiki would hang every list-wikis call and leave extension tools
 // permanently un-reconciled. A timed-out probe aborts the fetch with an abort
 // error, which lands in probe()'s catch and resolves as a `failed` entry.
-const PROBE_TIMEOUT_MS = 5_000;
+// Generous enough to survive a slow (not dead) wiki: a loaded host answers
+// siteinfo in tens of seconds, and a probe that gives up early strips the
+// extension tools from the tool list for the failure TTL.
+const PROBE_TIMEOUT_MS = 15_000;
+
+// A rate limit (429) or a server-side failure (5xx) is a transient answer: one
+// retry after this delay usually gets the siteinfo. Other failures — DNS, a
+// refused connection, a malformed body — do not improve by asking again.
+const PROBE_RETRY_DELAY_MS = 1_000;
+
+/** Waiting between two probe attempts; injectable so tests do not sleep. */
+export type ProbeSleep = (ms: number) => Promise<void>;
+
+const sleepFor: ProbeSleep = (ms) =>
+	new Promise((resolve) => {
+		setTimeout(resolve, ms);
+	});
+
+/** Whether a failed probe is worth one immediate retry. */
+export function isTransientProbeError(error: unknown): boolean {
+	if (error instanceof HttpStatusError) {
+		return error.status === 429 || error.status >= 500;
+	}
+	// AbortSignal.timeout() rejects with a DOMException named TimeoutError.
+	const name = error instanceof Error ? error.name : '';
+	return name === 'TimeoutError' || name === 'AbortError';
+}
 
 /** A wiki's public identity, read from siteinfo on a successful probe. */
 export interface WikiIdentity {
@@ -64,8 +90,8 @@ export type LicenseInfo = { url: string; title: string };
 export interface WikiProbe {
 	/**
 	 * Per-wiki snapshot. `reachable` is false when the latest probe failed, in
-	 * which case `extensions` is empty and the identity fields are those the
-	 * last successful probe read, absent if none has succeeded.
+	 * which case `extensions` and the identity fields are those the last
+	 * successful probe read — empty/absent only if none has succeeded yet.
 	 */
 	inspect(wikiKey: string): Promise<WikiInspection>;
 	invalidate(wikiKey: string): void;
@@ -122,6 +148,7 @@ export class WikiProbeImpl implements WikiProbe {
 		private readonly sessions: MwnProvider,
 		private readonly request: typeof makeApiRequest,
 		private readonly now: () => number = monotonicNow,
+		private readonly sleep: ProbeSleep = sleepFor,
 	) {}
 
 	public async inspect(wikiKey: string): Promise<WikiInspection> {
@@ -160,38 +187,51 @@ export class WikiProbeImpl implements WikiProbe {
 			return this.recordFailure(wikiKey);
 		}
 
-		try {
-			const data = await this.readSiteInfo(wikiKey, config);
-			// Extensions gate tool visibility, so a malformed list is a hard failure.
-			const list = data.query?.extensions;
-			if (!Array.isArray(list)) {
-				throw new Error('Malformed siteinfo extensions response');
-			}
+		for (let attempt = 0; ; attempt++) {
+			try {
+				const data = await this.readSiteInfo(wikiKey, config);
+				// Extensions gate tool visibility, so a malformed list is a hard failure.
+				const list = data.query?.extensions;
+				if (!Array.isArray(list)) {
+					throw new Error('Malformed siteinfo extensions response');
+				}
 
-			const entry: CacheEntry = {
-				reachable: true,
-				extensions: new Set(extensionNames(list)),
-				identity: readIdentity(data),
-				expiresAt: this.now() + TTL_SUCCESS_MS,
-			};
-			this.cache.set(wikiKey, entry);
-			return entry;
-		} catch (error) {
-			logger.warning('Wiki siteinfo probe failed', {
-				wikiKey,
-				error: errorMessage(error),
-			});
-			return this.recordFailure(wikiKey);
+				const entry: CacheEntry = {
+					reachable: true,
+					extensions: new Set(extensionNames(list)),
+					identity: readIdentity(data),
+					expiresAt: this.now() + TTL_SUCCESS_MS,
+				};
+				this.cache.set(wikiKey, entry);
+				return entry;
+			} catch (error) {
+				if (attempt === 0 && isTransientProbeError(error)) {
+					await this.sleep(PROBE_RETRY_DELAY_MS);
+					continue;
+				}
+				logger.warning('Wiki siteinfo probe failed', {
+					wikiKey,
+					error: errorMessage(error),
+				});
+				return this.recordFailure(wikiKey);
+			}
 		}
 	}
 
-	// A failed probe keeps the identity it last read, so links stay public through
-	// a blip while the extension tools follow the wiki's current state.
+	// A failed probe keeps the extension set and the identity it last read. A
+	// Wikipedia behind a rate limiter answers 429 to a burst of anonymous
+	// siteinfo calls; emptying the extension set then hides every extension tool
+	// for the failure TTL (and, for a client that listed tools during the blip,
+	// until it reconnects). Keeping the last set means a blip changes nothing
+	// about what is offered, while `reachable: false` still tells list-wikis and
+	// the per-call guard that it is stale — and a wiki that really dropped an
+	// extension reports it on the next successful probe.
 	private recordFailure(wikiKey: string): CacheEntry {
+		const last = this.cache.get(wikiKey);
 		const failed: CacheEntry = {
 			reachable: false,
-			extensions: new Set(),
-			identity: this.cache.get(wikiKey)?.identity ?? {},
+			extensions: last?.extensions ?? new Set(),
+			identity: last?.identity ?? {},
 			expiresAt: this.now() + TTL_FAILURE_MS,
 		};
 		this.cache.set(wikiKey, failed);

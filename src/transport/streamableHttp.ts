@@ -41,6 +41,9 @@ import {
 import { mountAuthorizationServer } from '../auth/authorizationServer/router.ts';
 import { createAppState, type AppState } from '../wikis/state.ts';
 import { createServer, type ChangePublisher, type CreateServerOptions } from '../server.ts';
+import { watchGates, type GateWatch } from '../runtime/gateWatch.ts';
+import { allTools } from '../tools/index.ts';
+import { extensionPacks } from '../tools/extensions/index.ts';
 import { emitStartupBanner } from '../runtime/banner.ts';
 import { createSharedContext } from '../runtime/createContext.ts';
 import { registerShutdownHandlers, resolveShutdownGrace } from '../runtime/shutdown.ts';
@@ -370,6 +373,9 @@ export interface BuiltApp {
 	// The era-routing /mcp handler; shutdown calls close() after the in-flight
 	// drain to end subscriptions/listen streams gracefully.
 	mcpHandler: { close: () => Promise<void> };
+	// Re-evaluates the tool gates on a timer so a client that listed tools while
+	// a wiki probe was failing learns of the recovery; stop it at shutdown.
+	gateWatch: GateWatch;
 	// The change-event bus behind subscriptions/listen; its listenerCount is
 	// the number of open subscription streams.
 	bus: InMemoryServerEventBus;
@@ -522,7 +528,27 @@ export function buildApp(deps: BuildAppDeps): BuiltApp {
 	// body-parser failure from before routing.
 	app.use(errorHandler(maxRequestBody));
 
-	return { app, inFlight, mcpHandler: handler, bus };
+	// HTTP builds the gated server afresh per request, but a client asks for
+	// tools/list only once per connection: a probe that was failing when it
+	// connected (a rate-limited or slow wiki) would leave it with the shorter
+	// tool list for the life of the connection. Re-evaluate the gates
+	// periodically and announce the change — the probe's failure TTL is what
+	// makes the recovery visible.
+	const gateWatch = watchGates(
+		{
+			wikiRegistry: state.wikiRegistry,
+			transport: 'http',
+			wikiProbe: state.wikiProbe,
+			extensionPacks,
+			descriptors: allTools,
+		},
+		() => {
+			publisher.resourcesChanged();
+			publisher.toolsChanged();
+		},
+	);
+
+	return { app, inFlight, mcpHandler: handler, gateWatch, bus };
 }
 
 // Boots the HTTP transport: loads config, enforces the static-credentials guard,
@@ -602,7 +628,7 @@ export async function startHttpServer(): Promise<void> {
 	initFieldContractCache();
 	await primeFieldContracts(ctx);
 
-	const { app, inFlight, mcpHandler } = buildApp({
+	const { app, inFlight, mcpHandler, gateWatch } = buildApp({
 		state,
 		auth,
 		createServerFn: (opts) => createServer(ctx, opts),
@@ -629,6 +655,11 @@ export async function startHttpServer(): Promise<void> {
 		graceMs: resolveShutdownGrace(process.env),
 		httpServer,
 		inFlight,
-		mcpHandler,
+		mcpHandler: {
+			close: async (): Promise<void> => {
+				gateWatch.stop();
+				await mcpHandler.close();
+			},
+		},
 	});
 }
