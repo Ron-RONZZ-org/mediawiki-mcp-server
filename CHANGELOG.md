@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- `llm-context-get` (in the new `llm-context` pack): the self-service LLM context of a wiki page or Source item through the wiki's `action=llmcontext` — the same expanded wikitext / Source canonical text the "Copy LLM context" links serve, under the session account's read rights (no copied link or access token), with optional page/section ranges, page section and Source media manifest.
+
 ### Breaking changes
 
 - **Pack split and tool renames**: the monolithic `embeddable` pack is split into
