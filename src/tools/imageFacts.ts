@@ -203,7 +203,7 @@ export async function submitImageFacts(
 		if (isMissingAction(error, message)) {
 			return {
 				warning:
-					'This wiki has no image-facts API (EmbeddableContent action=imagefacts); the semantic license/author facts were not written.',
+					'This wiki has no image-facts API (LibreScienceTools action=imagefacts); the semantic license/author facts were not written.',
 			};
 		}
 		throw error;

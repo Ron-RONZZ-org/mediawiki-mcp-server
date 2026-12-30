@@ -11,7 +11,7 @@ export interface Tool<TSchema extends ZodRawShape, TCtx extends SharedContext = 
 	/**
 	 * When present, the tool's whole input schema as a JSON Schema document
 	 * (draft 2020-12), registered with the SDK via `fromJsonSchema` instead of
-	 * the static zod shape above. Used by the contract-driven EmbeddableContent
+	 * the static zod shape above. Used by the contract-driven LibreScienceTools
 	 * tools: the zod `inputSchema` then describes only the static core
 	 * arguments (for TypeScript typing and tests), while the advertised and
 	 * validated schema is built from the wiki's live field contract.

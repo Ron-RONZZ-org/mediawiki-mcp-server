@@ -3,7 +3,7 @@
 # Boots a stock Wikibase Suite (MediaWiki 1.46 + the Wikibase repo extension,
 # wikibase/wikibase:mw1.46.0) so the built server can be driven through real
 # tools/call round-trips against a real MediaWiki API. No custom extensions
-# and no WDQS: the EmbeddableContent / WikibaseCitation packs are gated on the
+# and no WDQS: the LibreScienceTools / WikibaseCitation packs are gated on the
 # ronzz extensions and stay covered by the unit suite; this stack exercises
 # the core page tools and the Wikibase-pack tools.
 #

@@ -4,7 +4,7 @@ import type { ContractDocument } from '../../src/wikis/extensions/librescienceto
  * A small hand-written test contract for the MCP's contract compiler.
  *
  * This is NOT a copy of the wiki's current field lists (the running server
- * fetches the live contract from `action=embeddable-contract`). It is a
+ * fetches the live contract from `action=libresciencetools-contract`). It is a
  * compact fixture that exercises every feature the client consumes: the five
  * flows, `$ref` field properties, JSON Schema create rules (required /
  * anyOf / if-then), behaviour hooks, clearable fields and quarantine cases.

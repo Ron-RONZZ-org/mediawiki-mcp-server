@@ -3,8 +3,7 @@
 // field contract.
 //
 // The running MCP server fetches the contract live from the wiki
-// (`action=libresciencetools-contract`, legacy `action=embeddable-contract`)
-// and compiles it with Ajv 2020. There is no
+// (`action=libresciencetools-contract`) and compiles it with Ajv 2020. There is no
 // pinned snapshot to keep in sync: this script fetches the same live contract,
 // validates it against the published meta-schema and compiles every field
 // schema and create rule with the same strict Ajv configuration. A failure
@@ -28,33 +27,22 @@ const metaSchemaPath = join(
 );
 const metaSchema = JSON.parse(readFileSync(metaSchemaPath, 'utf8'));
 
-const actions = [
-	{ action: 'libresciencetools-contract', key: 'libresciencetoolscontract' },
-	{ action: 'embeddable-contract', key: 'embeddablecontract' },
-];
-let payload;
-let lastError = '';
-for (const candidate of actions) {
-	const url = `${WIKI}/api.php?action=${candidate.action}&format=json&formatversion=2`;
-	try {
-		const response = await fetch(url, { headers: { accept: 'application/json' } });
-		if (!response.ok) {
-			lastError = `HTTP ${response.status} from ${url}`;
-			continue;
-		}
-		const body = await response.json();
-		const answer = body?.[candidate.key];
-		if (answer !== undefined && answer.contract !== undefined) {
-			payload = answer;
-			break;
-		}
-		lastError = `The wiki did not answer action=${candidate.action} (${url}).`;
-	} catch (error) {
-		lastError = `Request failed (${url}): ${error.message}`;
-	}
+const url = `${WIKI}/api.php?action=libresciencetools-contract&format=json&formatversion=2`;
+let response;
+try {
+	response = await fetch(url, { headers: { accept: 'application/json' } });
+} catch (error) {
+	console.error(`Request failed (${url}): ${error.message}`);
+	process.exit(1);
 }
-if (payload === undefined) {
-	console.error(lastError);
+if (!response.ok) {
+	console.error(`HTTP ${response.status} from ${url}`);
+	process.exit(1);
+}
+const body = await response.json();
+const payload = body?.libresciencetoolscontract;
+if (payload === undefined || payload.contract === undefined) {
+	console.error(`The wiki did not answer action=libresciencetools-contract (${url}).`);
 	process.exit(1);
 }
 const contract = payload.contract;

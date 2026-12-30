@@ -79,31 +79,6 @@ describe('field contract resolution', () => {
 		expect(existsSync(join(cacheDir, `${encodeURIComponent('test-wiki')}.json`))).toBe(true);
 	});
 
-	it('falls back to the legacy embeddable-contract action before the wiki is renamed', async () => {
-		clearContractCacheForTests();
-		const request = vi.fn().mockImplementation(async (params: { action?: string }) => {
-			if (params.action === 'embeddable-contract') {
-				return { embeddablecontract: { version: 3, hash: 'legacy', contract: fixtureCopy() } };
-			}
-			throw new Error('unknown action');
-		});
-		const { ctx } = contextWith(request);
-
-		const result = await ensureContract(ctx);
-		expect(result.ok).toBe(true);
-		if (result.ok) {
-			expect(result.entry.hash).toBe('legacy');
-		}
-		expect(request).toHaveBeenNthCalledWith(1, {
-			action: 'libresciencetools-contract',
-			formatversion: '2',
-		});
-		expect(request).toHaveBeenNthCalledWith(2, {
-			action: 'embeddable-contract',
-			formatversion: '2',
-		});
-	});
-
 	it('serves the last-known-good contract as stale when a refresh fails', async () => {
 		clearContractCacheForTests();
 		const seeded = seedContractForTests('test-wiki', fixtureCopy(), 'stale');
@@ -116,7 +91,7 @@ describe('field contract resolution', () => {
 			expect(result.entry.status).toBe('stale');
 			expect(result.entry.hash).toBe(seeded.hash);
 		}
-		expect(request).toHaveBeenCalledTimes(2);
+		expect(request).toHaveBeenCalledTimes(1);
 	});
 
 	it('reports an unknown contract as upstream_failure when no last-known-good exists', async () => {

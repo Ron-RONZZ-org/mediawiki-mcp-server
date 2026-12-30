@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the transitional compatibility for the extension rename: packs now accept only the `LibreScienceTools` extension name in siteinfo, and the field-contract fetch calls only `action=libresciencetools-contract` (the legacy `EmbeddableContent` name and `embeddable-contract` action are no longer accepted).
+
 ### Added
 
 - `llm-context-get` (in the new `llm-context` pack): the self-service LLM context of a wiki page or Source item through the wiki's `action=llmcontext` — the same expanded wikitext / Source canonical text the "Copy LLM context" links serve, under the session account's read rights (no copied link or access token), with optional page/section ranges, page section and Source media manifest.

@@ -274,7 +274,7 @@ describe('WikiProbeImpl', () => {
 		// extension tools stay offered while the failure TTL runs out.
 		request
 			.mockResolvedValueOnce({
-				query: { extensions: [{ name: 'WikibaseRepository' }, { name: 'EmbeddableContent' }] },
+				query: { extensions: [{ name: 'WikibaseRepository' }, { name: 'LibreScienceTools' }] },
 			})
 			.mockRejectedValueOnce(new Error('network down'));
 		const clock = fakeClock();
@@ -285,7 +285,7 @@ describe('WikiProbeImpl', () => {
 		const failed = await probe.inspect('a');
 
 		expect(failed.reachable).toBe(false);
-		expect([...failed.extensions].sort()).toEqual(['EmbeddableContent', 'WikibaseRepository']);
+		expect([...failed.extensions].sort()).toEqual(['LibreScienceTools', 'WikibaseRepository']);
 
 		// ...and the next successful probe is still the source of truth.
 		clock.advance(60 * 1000 + 1);

@@ -69,10 +69,10 @@ describe('extensionPacks', () => {
 		expect(bucket?.extensionNames).toEqual(['Bucket']);
 	});
 
-	it('lists the current and legacy LibreScienceTools extension names on every gated pack', () => {
+	it('lists LibreScienceTools as the extension name on every gated pack', () => {
 		for (const id of ['content', 'source', 'entity', 'dataset']) {
 			const pack = extensionPacks.find((p) => p.id === id);
-			expect(pack?.extensionNames, id).toEqual(['LibreScienceTools', 'EmbeddableContent']);
+			expect(pack?.extensionNames, id).toEqual(['LibreScienceTools']);
 		}
 	});
 
