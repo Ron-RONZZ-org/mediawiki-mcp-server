@@ -2,8 +2,14 @@ name: Publish Image
 
 on:
   push:
-    tags: ['v*']
     branches: [master]
+    # Docs-only merges do not rebuild or redeploy the image. Path filters are
+    # not evaluated for tag pushes, so release tags still trigger.
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - 'docs/**'
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
