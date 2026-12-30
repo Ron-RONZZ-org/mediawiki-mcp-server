@@ -1,32 +1,54 @@
 name: CI
 
+# Pull-request gate only. master is protected: PR + required checks must be
+# green before merge; post-merge pushes only publish/deploy the image.
+#
+# Docs-only PRs still start every job (a required check must always report)
+# but skip the heavy steps via the Detect code changes step, so they finish in
+# seconds with a green check.
 on:
-  push:
-    branches: [ master ]
-    paths-ignore:
-      - '**/*.md'
-      - 'LICENSE'
   pull_request:
-    branches: [ master ]
-    paths-ignore:
-      - '**/*.md'
-      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   preflight:
     runs-on: ubuntu-24.04-arm
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Detect code changes
+      id: changes
+      run: |
+        set -euo pipefail
+        if [ "${{ github.event_name }}" != "pull_request" ]; then
+          echo "code=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        git fetch --no-tags origin "${{ github.base_ref }}"
+        if git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+          | grep -qvE '\.md$|^LICENSE|^docs/'; then
+          echo "code=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "code=false" >> "$GITHUB_OUTPUT"
+        fi
 
     - uses: actions/setup-node@v7
+      if: steps.changes.outputs.code == 'true'
       with:
         node-version: 24
         cache: 'npm'
 
     - name: Run preflight checks
+      if: steps.changes.outputs.code == 'true'
       run: npm run preflight
 
     - name: Ensure no changes
+      if: steps.changes.outputs.code == 'true'
       run: git diff --exit-code
 
   # The oldest Node that package.json's engines field accepts. Keep the two in step.
@@ -34,67 +56,100 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Detect code changes
+      id: changes
+      run: |
+        set -euo pipefail
+        if [ "${{ github.event_name }}" != "pull_request" ]; then
+          echo "code=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        git fetch --no-tags origin "${{ github.base_ref }}"
+        if git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+          | grep -qvE '\.md$|^LICENSE|^docs/'; then
+          echo "code=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "code=false" >> "$GITHUB_OUTPUT"
+        fi
 
     - uses: actions/setup-node@v7
+      if: steps.changes.outputs.code == 'true'
       with:
         node-version: '22.12'
         cache: 'npm'
 
-    - run: npm ci
+    - if: steps.changes.outputs.code == 'true'
+      run: npm ci
 
-    - run: npm run build
+    - if: steps.changes.outputs.code == 'true'
+      run: npm run build
 
-    - run: npm test
+    - if: steps.changes.outputs.code == 'true'
+      run: npm test
 
   mcp-checks:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Detect code changes
+      id: changes
+      run: |
+        set -euo pipefail
+        if [ "${{ github.event_name }}" != "pull_request" ]; then
+          echo "code=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        git fetch --no-tags origin "${{ github.base_ref }}"
+        if git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+          | grep -qvE '\.md$|^LICENSE|^docs/'; then
+          echo "code=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "code=false" >> "$GITHUB_OUTPUT"
+        fi
 
     - uses: actions/setup-node@v7
+      if: steps.changes.outputs.code == 'true'
       with:
         node-version: 24
         cache: 'npm'
 
-    - run: npm ci
+    - if: steps.changes.outputs.code == 'true'
+      run: npm ci
 
-    - run: npm run build
+    - if: steps.changes.outputs.code == 'true'
+      run: npm run build
 
     - name: Doctor and protocol conformance
+      if: steps.changes.outputs.code == 'true'
       run: npm run check:mcp
 
-    # This repo ships by pushing to master, so the breaking-change gate must
-    # run on push too, not only on pull requests: diff the built tool surface
-    # against the previous commit (the push event's `before` sha). The PR
-    # branch is its own base. A fresh-branch push has an all-zero `before`,
-    # for which there is nothing to diff against.
+    # Breaking-change gate: diff the built tool surface against the PR base.
     - name: Resolve the base commit for the tool-surface diff
       id: base
-      env:
-        PR_BASE: ${{ github.event.pull_request.base.sha }}
-        PUSH_BEFORE: ${{ github.event.before }}
-      run: |
-        if [ -n "${PR_BASE}" ]; then
-          echo "sha=${PR_BASE}" >> "${GITHUB_OUTPUT}"
-        elif [ -n "${PUSH_BEFORE}" ] && [ "${PUSH_BEFORE}" != "0000000000000000000000000000000000000000" ]; then
-          echo "sha=${PUSH_BEFORE}" >> "${GITHUB_OUTPUT}"
-        fi
+      if: steps.changes.outputs.code == 'true'
+      run: echo "sha=${{ github.event.pull_request.base.sha }}" >> "${GITHUB_OUTPUT}"
 
     - name: Check out the base commit
-      if: steps.base.outputs.sha != ''
+      if: steps.changes.outputs.code == 'true' && steps.base.outputs.sha != ''
       uses: actions/checkout@v7
       with:
         ref: ${{ steps.base.outputs.sha }}
         path: base
 
     - name: Build the base commit
-      if: steps.base.outputs.sha != ''
+      if: steps.changes.outputs.code == 'true' && steps.base.outputs.sha != ''
       working-directory: base
       run: npm ci && npm run build
 
     - name: Export the base tool surface
-      if: steps.base.outputs.sha != ''
+      if: steps.changes.outputs.code == 'true' && steps.base.outputs.sha != ''
       run: >
         node_modules/.bin/mcpjam server export --stable
         --transport stdio --command node
@@ -104,7 +159,7 @@ jobs:
         --no-telemetry --quiet > base-surface.json
 
     - name: Diff the tool surface against the base
-      if: steps.base.outputs.sha != ''
+      if: steps.changes.outputs.code == 'true' && steps.base.outputs.sha != ''
       run: >
         node_modules/.bin/mcpjam server diff --baseline base-surface.json
         --transport stdio --command node
@@ -124,28 +179,51 @@ jobs:
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Detect code changes
+      id: changes
+      run: |
+        set -euo pipefail
+        if [ "${{ github.event_name }}" != "pull_request" ]; then
+          echo "code=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        git fetch --no-tags origin "${{ github.base_ref }}"
+        if git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+          | grep -qvE '\.md$|^LICENSE|^docs/'; then
+          echo "code=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "code=false" >> "$GITHUB_OUTPUT"
+        fi
 
     - uses: actions/setup-node@v7
+      if: steps.changes.outputs.code == 'true'
       with:
         node-version: 24
         cache: 'npm'
 
-    - run: npm ci
+    - if: steps.changes.outputs.code == 'true'
+      run: npm ci
 
-    - run: npm run build
+    - if: steps.changes.outputs.code == 'true'
+      run: npm run build
 
     - name: Boot the live Wikibase stack
+      if: steps.changes.outputs.code == 'true'
       run: docker compose -p mcp-e2e -f scripts/e2e/docker-compose.yml up -d --wait
       timeout-minutes: 15
 
     - name: Run the live-wiki E2E
+      if: steps.changes.outputs.code == 'true'
       run: node scripts/e2e/run-e2e.mjs
       timeout-minutes: 10
 
     - name: Stack logs on failure
-      if: failure()
+      if: failure() && steps.changes.outputs.code == 'true'
       run: docker compose -p mcp-e2e -f scripts/e2e/docker-compose.yml logs --tail 150
 
     - name: Tear down the stack
-      if: always()
+      if: always() && steps.changes.outputs.code == 'true'
       run: docker compose -p mcp-e2e -f scripts/e2e/docker-compose.yml down -v --remove-orphans
