@@ -16,7 +16,7 @@ import {
 } from '../../../wikis/extensions/libresciencetools/addFlowOutcome.ts';
 
 // The kind's fields are NOT declared here: the tool's JSON Schema is built
-// from the wiki's live field contract (action=embeddable-contract), so a field
+// from the wiki's live field contract (action=libresciencetools-contract), so a field
 // or kind added on the wiki appears without an MCP release. Only the static
 // control arguments live in the zod core shape below.
 const inputSchema = {

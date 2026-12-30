@@ -9,7 +9,7 @@ import { TEST_FIELD_CONTRACT } from '../../../fixtures/field-contract.ts';
 // The synthetic test fixture must validate against the published meta-schema
 // and every field schema / create rule it carries must compile in Ajv 2020.
 // The running server compiles the LIVE contract fetched from
-// action=embeddable-contract; there is no pinned copy of the wiki's fields.
+// action=libresciencetools-contract; there is no pinned copy of the wiki's fields.
 
 const contractDir = join(
 	dirname(fileURLToPath(import.meta.url)),

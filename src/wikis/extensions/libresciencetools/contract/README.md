@@ -11,7 +11,7 @@ ids) and `clearableFields`.
 ## How the MCP consumes it
 
 The running server does NOT read this file. It fetches the contract live from
-the wiki at `action=libresciencetools-contract` (legacy fallback `action=embeddable-contract`), compiles the JSON Schema with Ajv
+the wiki at `action=libresciencetools-contract`, compiles the JSON Schema with Ajv
 2020 (`fieldContract.ts`), builds each add tool's input schema via
 `fromJsonSchema`, and caches the last-known-good contract on disk
 (`MCP_CONTRACT_CACHE_DIR`, defaulting to the directory of
@@ -35,7 +35,7 @@ the wiki at `action=libresciencetools-contract` (legacy fallback `action=embedda
 ## No pinned contract snapshot
 
 There is no pinned copy of the wiki's field contract in this repo. The
-running server fetches the live contract from `action=libresciencetools-contract` (legacy fallback `action=embeddable-contract`)
+running server fetches the live contract from `action=libresciencetools-contract`
 (disk-cached last-known-good), so a field added on the wiki needs no client
 release and no fixture refresh.
 

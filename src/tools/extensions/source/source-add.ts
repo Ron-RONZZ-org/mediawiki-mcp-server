@@ -28,7 +28,7 @@ interface AccessFileInput {
 }
 
 // The class's fields are NOT declared here: the tool's JSON Schema is built
-// from the wiki's live field contract (action=embeddable-contract), so a field
+// from the wiki's live field contract (action=libresciencetools-contract), so a field
 // or class added on the wiki appears without an MCP release. Only the static
 // control arguments live in the zod core shape below.
 

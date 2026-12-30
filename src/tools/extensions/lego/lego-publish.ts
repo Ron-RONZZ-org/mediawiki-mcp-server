@@ -15,7 +15,7 @@ import {
 
 // The LEGO-set fields are NOT declared here: the tool's JSON Schema is built
 // from the wiki's live field contract (the lego flow of
-// action=embeddable-contract). Only the static control arguments live here.
+// action=libresciencetools-contract). Only the static control arguments live here.
 const inputSchema = {
 	modelPath: z.string().optional().describe('Local .mpd file to upload as File:<page>.mpd.'),
 	packagePath: z.string().optional().describe('Local .zip package to upload as File:<page>.zip.'),

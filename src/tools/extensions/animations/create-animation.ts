@@ -12,7 +12,7 @@ import {
 
 // The media fields are NOT declared here: the tool's JSON Schema is built
 // from the wiki's live field contract (the animation flow of
-// action=embeddable-contract), so a field added on the wiki appears without an
+// action=libresciencetools-contract), so a field added on the wiki appears without an
 // MCP release. Only the static control arguments live in the zod core shape.
 const inputSchema = {
 	comment: z.string().optional().describe('Edit summary, appended to the generated one.'),
