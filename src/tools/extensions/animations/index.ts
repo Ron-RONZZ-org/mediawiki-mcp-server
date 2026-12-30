@@ -6,8 +6,8 @@ import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/lib
 /**
  * Animation: page tools. The Animations extension renders/serves the page;
  * the item and its authorship facts — and the action=addanimation module
- * these tools call — live in EmbeddableContent. The pack is therefore gated
- * on EmbeddableContent (the required API); the Animation: namespace is
+ * these tools call — live in LibreScienceTools. The pack is therefore gated
+ * on LibreScienceTools (the required API); the Animation: namespace is
  * registered by the Animations extension on the same instances.
  */
 export const animationsPack: ExtensionPack = {

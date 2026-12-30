@@ -74,16 +74,16 @@ describe('createServer tool offering', () => {
 });
 
 describe('createServer contract-driven tool schemas', () => {
-	it('advertises the embeddable add tool fields built from the live field contract', async () => {
+	it('advertises the entity-add tool fields built from the live field contract', async () => {
 		const server = await createServer(fakeContext());
 		const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
 		const client = new Client({ name: 'server-test', version: '0.0.0' });
 		await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
 		try {
 			const { tools } = await client.listTools();
-			const tool = tools.find((entry) => entry.name === 'embeddable-add-semantic-entity');
+			const tool = tools.find((entry) => entry.name === 'entity-add');
 			if (tool === undefined) {
-				throw new Error('embeddable-add-semantic-entity is not offered');
+				throw new Error('entity-add is not offered');
 			}
 			const properties =
 				(tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};

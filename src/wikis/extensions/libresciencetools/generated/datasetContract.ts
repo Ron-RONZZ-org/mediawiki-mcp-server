@@ -1,7 +1,7 @@
 // AUTO-GENERATED — do not edit by hand.
 //
 // Source: contract/dataset-manifest.schema.json + contract/dataset-store-fields.json,
-// emitted by the ronzz-wikibase EmbeddableContent extension
+// emitted by the ronzz-wikibase LibreScienceTools extension
 // (maintenance/emitDatasetContract.php). Refresh the pinned files first, then:
 //
 //   npm run gen:dataset-contract

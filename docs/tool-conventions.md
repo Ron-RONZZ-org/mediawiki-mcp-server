@@ -23,6 +23,18 @@ This codebase follows **one job per tool** (separate `create-page`, `update-page
 
 Tool names are verb-noun kebab-case (`get-page`, `create-page`, `list-wikis`). The identity-introspection tool is named `whoami` as a deliberate exception: it is a widely recognised idiom for "who is the current authenticated principal," and it answers a question about the session rather than fetching a named resource. Do not rename it to `get-*` for consistency.
 
+#### Pack ids name a domain, never a MediaWiki extension
+
+An extension pack's `id` is the prefix every one of its tool names starts with
+(enforced by `tests/tools/extensions/index.test.ts`), so it is the namespace
+the model sees. Name a pack after the domain a tool answers to — `content`,
+`source`, `entity`, `dataset`, `law`, `llm-context` — not after the MediaWiki
+extension that implements its API (`EmbeddableContent`/`LibreScienceTools`
+gates many unrelated domains). The extension dependency is declared in
+`extensionNames`; several packs may share one extension. A new capability adds
+a domain pack (or a tool in the matching domain pack), never a tool in a
+catch-all pack.
+
 ### Descriptions
 
 #### Voice and opening

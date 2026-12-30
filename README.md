@@ -124,34 +124,52 @@ Each pack's tools register only on wikis where its extension is installed.
 | `wikibase-remove-statement` | Remove statements by exact ID, or by property plus value (`all=true` for a whole property). A lost response is verified against the wiki before you retry. Requires the `edit` right. |
 | `wikibase-setsitelink` | Link a wiki page to an item (page ↔ item sitelink). A lost response is verified against the wiki before you retry. Requires the `edit` right. |
 
-**[EmbeddableContent](https://www.mediawiki.org/wiki/Extension:EmbeddableContent) (custom extension)**
+**LibreScienceTools extension packs (formerly EmbeddableContent)**
 
-The Add\* forms of the EmbeddableContent extension expose typed entity creation (quotations, math, code snippets, citable works). These tools mirror those forms field-for-field and are registered only on wikis where the extension is installed. The vocabulary (which property or class item each field maps to) is resolved from the wiki at runtime — the tools are not tied to any particular instance's numbering. The tools' input schemas are built at runtime from the wiki's canonical field contract (`action=libresciencetools-contract` (legacy fallback `action=embeddable-contract`), JSON Schema draft 2020-12): a field or kind added on the wiki appears without an MCP release, and the contract is cached on disk as last-known-good (`MCP_CONTRACT_CACHE_DIR`, default `/app/data/field-contracts` / XDG state) so a wiki outage does not lose the schema. There is no pinned contract snapshot: tests use a small synthetic fixture (`tests/fixtures/field-contract.ts`) and `npm run check:live-contract` validates the live wiki's contract against the meta-schema.
+The Add\* forms of the [LibreScienceTools](https://librescience.org) (formerly EmbeddableContent) extension expose typed entity creation (quotations, math, code snippets, citable works, semantic entities, curated datasets). These tools mirror those forms field-for-field and are registered only on wikis where the extension is installed; they are split into domain packs (`content`, `source`, `entity`, `dataset`) so a tool name names its job. The vocabulary (which property or class item each field maps to) is resolved from the wiki at runtime — the tools are not tied to any particular instance's numbering. The tools' input schemas are built at runtime from the wiki's canonical field contract (`action=libresciencetools-contract`, legacy fallback `action=embeddable-contract`, JSON Schema draft 2020-12): a field or kind added on the wiki appears without an MCP release, and the contract is cached on disk as last-known-good (`MCP_CONTRACT_CACHE_DIR`, default `/app/data/field-contracts` / XDG state) so a wiki outage does not lose the schema. There is no pinned contract snapshot: tests use a small synthetic fixture (`tests/fixtures/field-contract.ts`) and `npm run check:live-contract` validates the live wiki's contract against the meta-schema.
+
+**`content` pack — quotations, math, code snippets and embed rendering**
 
 | Name | Description |
 |---|---|
-| `embeddable-add-special-content` | Create or update a quotation, math or code-snippet item through the wiki's own service (`action=addspecialcontent`), including the quotation `translations` and the math notes (`preNote` renders above the expression, `note` below). A create the duplication guard flags returns the existing item it collides with (`confirmDuplicate` forces the create); a lost response is verified by label. Requires the `edit` right. |
-| `embeddable-add-citation-source` | Create or update a citable work item through the wiki's own AddSource service (`action=addsource`), incl. the classic `Source:` page + sitelink. The class enum and fields are contract-driven — the full class set (the Zotero/CSL-aligned legal/document classes included) and their fields. A create the duplication guard flags returns the existing item it collides with (`confirmDuplicate` forces the create); a lost response is verified by label. Requires the `edit` right. |
-| `embeddable-add-semantic-entity` | Create or update a person, agent, software, collective, fictional-character or other-class item through the wiki's own service (`action=addsemanticentity`), incl. the classic `Person:`/`Agent:`/`Collective:`/`FOSS:` page + sitelink and the `alias` field. A create the duplication guard flags returns the existing item it collides with (`confirmDuplicate` forces the create); a lost response is verified by label. Requires the `edit` right. |
-| `embeddable-get-embed-content` | Render an EmbeddableContent item through the embed API (the Special:Embed renderer). |
-| `embeddable-describe-entity-type` | Return the field tables and resolved property IDs behind the add tools, plus the image-facts vocabulary and preseeded license label => Q-id map (served by the wiki's `action=*-fields` endpoints). |
-| `embeddable-authority-search` | Read-only search of the wiki's AddSource/AddPerson authority cascade (Wikidata, OpenAlex, Crossref, Open Library, ORCID, dblp, YouTube) for works, people, collectives and software. `resolveLocal` adds publisher/journal/author candidates; `suggestedAddFields` feeds the add tools. Never writes. |
-| `embeddable-dataset-upsert` | Validate (`mode='validate'`) or apply (`mode='apply'`) a curated dataset manifest through the wiki's `action=datasetupsert`. The manifest is the shared contract (`dataset-manifest.schema.json`); a `pdf-figures-mcp` extractor envelope can be passed unchanged. Apply queues the `datasetApply` job and returns a `run_id`. Requires the `edit` right, plus `createpage`/`editentity` for the page and items. |
-| `embeddable-dataset-status` | Read a queued `datasetApply` run by `run_id` (`action=datasetstatus`): status, page revision, item IDs, row counts, warnings, validation report. |
-| `embeddable-dataset-query` | Read rows from the curated dataset store (`action=datasetquery`), filtered by `dataset_id`, `table_id`, `panel_key`, `column_key` and a full-text term, with pagination and `json`/`csv` output. The wiki enforces the access tier. |
+| `content-add` | Create or update a quotation, math or code-snippet item through the wiki's own service (`action=addspecialcontent`), including the quotation `translations` and the math notes (`preNote` renders above the expression, `note` below). A create the duplication guard flags returns the existing item it collides with (`confirmDuplicate` forces the create); a lost response is verified by label. Requires the `edit` right. |
+| `content-get-embed` | Render a LibreScienceTools item through the embed API (the Special:Embed renderer). |
 
-**[Animations](https://www.mediawiki.org/wiki/Extension:Animations) (with EmbeddableContent)**
+**`source` pack — citable works and authority lookup**
 
-The animation page is content (a complete HTML document in the `Animation:` namespace, served into a sandboxed iframe); the semantic item and its authorship facts live in EmbeddableContent. These tools create/update both in one call through the wiki's `action=addanimation` module, so the page, the sitelinked item (label `<leaf> (Animation)`, `instance of animation`) and the facts cannot drift. Gated on the EmbeddableContent extension.
+| Name | Description |
+|---|---|
+| `source-add` | Create or update a citable work item through the wiki's own AddSource service (`action=addsource`), incl. the classic `Source:` page + sitelink. The class enum and fields are contract-driven — the full class set (the Zotero/CSL-aligned legal/document classes included) and their fields. A create the duplication guard flags returns the existing item it collides with (`confirmDuplicate` forces the create); a lost response is verified by label. Requires the `edit` right. |
+| `source-authority-search` | Read-only search of the wiki's AddSource/AddPerson authority cascade (Wikidata, OpenAlex, Crossref, Open Library, ORCID, dblp, YouTube) for works, people, collectives and software. `resolveLocal` adds publisher/journal/author candidates; `suggestedAddFields` feeds the add tools. Never writes. |
+| `source-resolve-authors` | Batch local author-name resolution for the AddSource author panel: returns parsed names and every local Person candidate for an explicit per-name decision. |
+
+**`entity` pack — semantic entities and field discovery**
+
+| Name | Description |
+|---|---|
+| `entity-add` | Create or update a person, agent, software, collective, fictional-character or other-class item through the wiki's own service (`action=addsemanticentity`), incl. the classic `Person:`/`Agent:`/`Collective:`/`FOSS:` page + sitelink and the `alias` field. A create the duplication guard flags returns the existing item it collides with (`confirmDuplicate` forces the create); a lost response is verified by label. Requires the `edit` right. |
+| `entity-describe-type` | Return the field tables and resolved property IDs behind the add tools, plus the image-facts vocabulary and preseeded license label => Q-id map (served by the wiki's `action=*-fields` endpoints). |
+
+**`dataset` pack — curated scientific datasets**
+
+| Name | Description |
+|---|---|
+| `dataset-upsert` | Validate (`mode='validate'`) or apply (`mode='apply'`) a curated dataset manifest through the wiki's `action=datasetupsert`. The manifest is the shared contract (`dataset-manifest.schema.json`); a `pdf-figures-mcp` extractor envelope can be passed unchanged. Apply queues the `datasetApply` job and returns a `run_id`. Requires the `edit` right, plus `createpage`/`editentity` for the page and items. |
+| `dataset-status` | Read a queued `datasetApply` run by `run_id` (`action=datasetstatus`): status, page revision, item IDs, row counts, warnings, validation report. |
+| `dataset-query` | Read rows from the curated dataset store (`action=datasetquery`), filtered by `dataset_id`, `table_id`, `panel_key`, `column_key` and a full-text term, with pagination and `json`/`csv` output. The wiki enforces the access tier. |
+
+**[Animations](https://www.mediawiki.org/wiki/Extension:Animations) (with LibreScienceTools)**
+
+The animation page is content (a complete HTML document in the `Animation:` namespace, served into a sandboxed iframe); the semantic item and its authorship facts live in LibreScienceTools. These tools create/update both in one call through the wiki's `action=addanimation` module, so the page, the sitelinked item (label `<leaf> (Animation)`, `instance of animation`) and the facts cannot drift. Gated on the LibreScienceTools extension.
 
 | Name | Description |
 |---|---|
 | `animation-create` | Create an Animation: page and its semantic item. `page` + `content` are required (a complete HTML document, or an SVG wrapped into the minimal HTML shell); the optional facts are `attributedTo`, `author` (free text), `source`, `sourceUrl`, `year`, `license`, `licenseInfo` and `topic`. Returns `missingAuthorship` when the item still lacks an author or a licence (the page then shows a Fix banner). Requires the `edit` right. |
 | `animation-update` | Update an existing Animation: page's content (optional) and/or facts; provided facts replace their statements and `clear` removes a fact field (never both). Creates the item first when the page has none. Requires the `edit` right. |
 
-**[GeoGebra](https://www.mediawiki.org/wiki/Extension:GeoGebra) (with EmbeddableContent)**
+**[GeoGebra](https://www.mediawiki.org/wiki/Extension:GeoGebra) (with LibreScienceTools)**
 
-The GeoGebra page holds raw commands (content model `text`); the semantic item and its authorship facts live in EmbeddableContent. These tools create/update both in one call through the wiki's generic `action=addmediainfo` module (`type=geogebra`), so the page, the sitelinked item (label `<leaf> (GeoGebra)`, `instance of GeoGebra worksheet`) and the facts cannot drift. Gated on the EmbeddableContent and GeoGebra extensions.
+The GeoGebra page holds raw commands (content model `text`); the semantic item and its authorship facts live in LibreScienceTools. These tools create/update both in one call through the wiki's generic `action=addmediainfo` module (`type=geogebra`), so the page, the sitelinked item (label `<leaf> (GeoGebra)`, `instance of GeoGebra worksheet`) and the facts cannot drift. Gated on the LibreScienceTools and GeoGebra extensions.
 
 | Name | Description |
 |---|---|
@@ -241,7 +259,7 @@ Tools marked 🔐 require authentication. Write tools (including extension-pack 
 
 `cargo-query` needs the **`Create, query and delete data through the Cargo extension`** grant on a bot password or OAuth consumer, even on a wiki that lets every user run Cargo queries. The Cargo extension is also detected on wiki.gg wikis, which run `LIBRARIAN`, wiki.gg's fork of Cargo.
 
-`embeddable-dataset-upsert` needs the `edit` right plus the rights its apply path uses (`createpage` for the `Dataset:` pages, `editentity` for the dataset/table items); `embeddable-dataset-query` and `embeddable-dataset-status` are read-only. The dataset contract (`dataset-manifest.schema.json`, `dataset-envelope.schema.json`, `validation-report.schema.json`, `dataset-store-fields.json`, and the golden example) is pinned under `src/wikis/extensions/libresciencetools/contract/`; `npm run gen:dataset-contract` regenerates the TypeScript projection and `preflight` fails on drift. The extractor output (`pdf-figures-mcp extract_pdf_table`, follow-up) is the same envelope, so no shape adapter is needed.
+`dataset-upsert` needs the `edit` right plus the rights its apply path uses (`createpage` for the `Dataset:` pages, `editentity` for the dataset/table items); `dataset-query` and `dataset-status` are read-only. The dataset contract (`dataset-manifest.schema.json`, `dataset-envelope.schema.json`, `validation-report.schema.json`, `dataset-store-fields.json`, and the golden example) is pinned under `src/wikis/extensions/libresciencetools/contract/`; `npm run gen:dataset-contract` regenerates the TypeScript projection and `preflight` fails on drift. The extractor output (`pdf-figures-mcp extract_pdf_table`, follow-up) is the same envelope, so no shape adapter is needed.
 
 ## Installation
 

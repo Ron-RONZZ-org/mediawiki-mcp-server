@@ -6,7 +6,7 @@ import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/lib
 
 /**
  * The law-corpus pack: search/read/cite over Special:Law. It runs on a wiki
- * with the EmbeddableContent extension (the `action=law*` modules live there);
+ * with the LibreScienceTools extension (the `action=law*` modules live there);
  * it is separate from the embeddable pack so its tool names keep the `law-`
  * prefix and the citation agent can be given only this surface.
  */

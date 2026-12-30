@@ -622,7 +622,7 @@ export function buildAddToolJsonSchema(
 			type: 'object',
 			additionalProperties: { type: 'string' },
 			description:
-				'Additional field name → value pairs for fields the wiki advertises (see embeddable-describe-entity-type) that this tool schema does not yet list. Forwarded verbatim to the wiki, which validates them.',
+				'Additional field name → value pairs for fields the wiki advertises (see entity-describe-type) that this tool schema does not yet list. Forwarded verbatim to the wiki, which validates them.',
 		},
 	};
 	if (options.kindField !== undefined) {
@@ -776,7 +776,7 @@ export function validateCreateFields(
 	}
 	return (
 		`Cannot create ${kind}: ${formatCreateErrors(compiled.schema, compiled.validate.errors)}. ` +
-		'Call embeddable-describe-entity-type for the field table; a field not listed in the tool schema can be passed through extraFields.'
+		'Call entity-describe-type for the field table; a field not listed in the tool schema can be passed through extraFields.'
 	);
 }
 

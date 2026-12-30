@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { datasetQuery } from '../../../../src/tools/extensions/embeddable-content/dataset-query.ts';
+import { datasetQuery } from '../../../../src/tools/extensions/dataset/dataset-query.ts';
 import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { contextOn } from '../../../helpers/fakeContext.ts';
 import { assertStructuredData } from '../../../helpers/structuredResult.ts';

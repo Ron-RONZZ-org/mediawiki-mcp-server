@@ -62,7 +62,7 @@ a bot password for its admin, starts `dist/index.js` over stdio through the MCP
 client SDK, and drives real `tools/call` round-trips: whoami, create-page →
 get-page, and the Wikibase pack (edit-entity item + property, get-entity,
 search-entities, add-statement, setsitelink). It also asserts that the
-EmbeddableContent / WikibaseCitation tools are **not** offered against a stock
+LibreScienceTools / WikibaseCitation tools are **not** offered against a stock
 wiki (extension gating works).
 
 This is the CI `e2e` job, which runs it on every push to `master` and on pull

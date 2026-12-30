@@ -11,7 +11,7 @@ import {
 	assertStructuredError,
 	assertStructuredSuccess,
 } from '../../../helpers/structuredResult.ts';
-import { embeddableAddCitationSource } from '../../../../src/tools/extensions/embeddable-content/embeddable-add-citation-source.ts';
+import { sourceAdd } from '../../../../src/tools/extensions/source/source-add.ts';
 import { dispatch } from '../../../../src/runtime/dispatcher.ts';
 
 const CREATED = {
@@ -42,12 +42,12 @@ function contextWith(result: unknown = CREATED, request?: (p: unknown) => unknow
 	return { mock, ctx, submit };
 }
 
-describe('embeddable-add-citation-source', () => {
+describe('source-add', () => {
 	it('forwards the Zotero/CSL-aligned classes and fields (contract-driven)', async () => {
 		const { ctx, submit } = contextWith();
 
-		await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'legal-case',
 				title: 'Roe v. Wade',
 				court: 'Q1',
@@ -69,8 +69,8 @@ describe('embeddable-add-citation-source', () => {
 	it('forwards the fields to the wiki action=addsource module on create', async () => {
 		const { ctx, submit } = contextWith(CREATED);
 
-		const result = await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'book',
 				title: 'The Hobbit',
 				authors: 'Q6, Q94',
@@ -104,8 +104,8 @@ describe('embeddable-add-citation-source', () => {
 	it('leaves blank fields out of the request', async () => {
 		const { ctx, submit } = contextWith(CREATED);
 
-		await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'webpage',
 				title: 'A Page',
 				authors: 'Q6',
@@ -125,8 +125,8 @@ describe('embeddable-add-citation-source', () => {
 	it('forwards qid (uppercased) for an update', async () => {
 		const { ctx, submit } = contextWith(UPDATED);
 
-		const result = await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'book',
 				qid: 'q777',
 				isbn: '9780547928227',
@@ -143,8 +143,8 @@ describe('embeddable-add-citation-source', () => {
 	it('passes the comment as the edit summary', async () => {
 		const { ctx, submit } = contextWith(CREATED);
 
-		await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'book',
 				title: 'The Hobbit',
 				authors: 'Q6',
@@ -163,8 +163,8 @@ describe('embeddable-add-citation-source', () => {
 			source: { entityId: 'Q777', entityType: 'item', latestRevisionId: 12, created: '1' },
 		});
 
-		const result = await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, { classKey: 'book', title: 'X', authors: 'Q6' }),
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, { classKey: 'book', title: 'X', authors: 'Q6' }),
 			ctx,
 		);
 
@@ -181,8 +181,8 @@ describe('embeddable-add-citation-source', () => {
 			},
 		});
 
-		const result = await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'book',
 				title: 'The Hobbit',
 				authors: 'Q6',
@@ -202,8 +202,8 @@ describe('embeddable-add-citation-source', () => {
 	it('forwards confirmDuplicate to force a create past the guard', async () => {
 		const { ctx, submit } = contextWith();
 
-		await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'book',
 				title: 'The Hobbit',
 				authors: 'Q6',
@@ -220,8 +220,8 @@ describe('embeddable-add-citation-source', () => {
 			search: [{ id: 'Q777', label: 'The Hobbit (Book)' }],
 		}));
 
-		const result = await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'book',
 				title: 'The Hobbit',
 				authors: 'Q6',
@@ -238,8 +238,8 @@ describe('embeddable-add-citation-source', () => {
 	it('reports a lost create response as retry-safe when no matching item exists', async () => {
 		const { ctx } = contextWith({});
 
-		const result = await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'book',
 				title: 'The Hobbit',
 				authors: 'Q6',
@@ -255,8 +255,8 @@ describe('embeddable-add-citation-source', () => {
 	it('reports a lost update response as safe to re-run, without a search', async () => {
 		const { ctx, mock } = contextWith({});
 
-		const result = await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'book',
 				qid: 'q777',
 				isbn: '9780547928227',
@@ -280,7 +280,7 @@ describe('embeddable-add-citation-source', () => {
 		});
 
 		const result = await dispatch(
-			embeddableAddCitationSource,
+			sourceAdd,
 			ctx,
 		)({
 			classKey: 'webpage',
@@ -296,7 +296,7 @@ describe('embeddable-add-citation-source', () => {
 	});
 
 	it('is annotated as a write tool so the read-only gate covers it', () => {
-		expect(embeddableAddCitationSource.annotations.readOnlyHint).toBe(false);
+		expect(sourceAdd.annotations.readOnlyHint).toBe(false);
 	});
 
 	describe('accessFile', () => {
@@ -334,8 +334,8 @@ describe('embeddable-add-citation-source', () => {
 		it('creates the source, uploads the bytes, then attaches (internal by default)', async () => {
 			const { ctx, submit, submitAccessUpload } = accessContext();
 
-			const result = await embeddableAddCitationSource.handle(
-				toolArgs(embeddableAddCitationSource, {
+			const result = await sourceAdd.handle(
+				toolArgs(sourceAdd, {
 					classKey: 'book',
 					title: 'The Hobbit',
 					accessFile: { filepath: file },
@@ -370,8 +370,8 @@ describe('embeddable-add-citation-source', () => {
 				source: { accessFile: { fileId: 'Q901', public: true, alreadyLinked: false } },
 			});
 
-			await embeddableAddCitationSource.handle(
-				toolArgs(embeddableAddCitationSource, {
+			await sourceAdd.handle(
+				toolArgs(sourceAdd, {
 					classKey: 'book',
 					title: 'The Hobbit',
 					accessFile: { filepath: file, internal: false, license: 'Q320', language: 'en' },
@@ -390,8 +390,8 @@ describe('embeddable-add-citation-source', () => {
 		it('rejects a public file without a licence before any write', async () => {
 			const { ctx, submit } = accessContext();
 
-			const result = await embeddableAddCitationSource.handle(
-				toolArgs(embeddableAddCitationSource, {
+			const result = await sourceAdd.handle(
+				toolArgs(sourceAdd, {
 					classKey: 'book',
 					title: 'The Hobbit',
 					accessFile: { filepath: file, internal: false },
@@ -406,8 +406,8 @@ describe('embeddable-add-citation-source', () => {
 		it('rejects a path outside the upload directories before any write', async () => {
 			const { ctx, submit } = accessContext();
 
-			const result = await embeddableAddCitationSource.handle(
-				toolArgs(embeddableAddCitationSource, {
+			const result = await sourceAdd.handle(
+				toolArgs(sourceAdd, {
 					classKey: 'book',
 					title: 'The Hobbit',
 					accessFile: { filepath: '/etc/passwd' },
@@ -438,8 +438,8 @@ describe('embeddable-add-citation-source', () => {
 				},
 			});
 
-			const result = await embeddableAddCitationSource.handle(
-				toolArgs(embeddableAddCitationSource, {
+			const result = await sourceAdd.handle(
+				toolArgs(sourceAdd, {
 					classKey: 'book',
 					title: 'The Hobbit',
 					accessFile: { filepath: file },

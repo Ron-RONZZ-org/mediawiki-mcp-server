@@ -18,8 +18,8 @@ import {
 	validateCreateFields,
 	type ContractDocument,
 } from '../../../../src/wikis/extensions/libresciencetools/fieldContract.ts';
-import { embeddableAddSemanticEntity } from '../../../../src/tools/extensions/embeddable-content/embeddable-add-semantic-entity.ts';
-import { embeddableAddCitationSource } from '../../../../src/tools/extensions/embeddable-content/embeddable-add-citation-source.ts';
+import { entityAdd } from '../../../../src/tools/extensions/entity/entity-add.ts';
+import { sourceAdd } from '../../../../src/tools/extensions/source/source-add.ts';
 import { TEST_FIELD_CONTRACT } from '../../../fixtures/field-contract.ts';
 
 function fixtureCopy(): ContractDocument {
@@ -125,8 +125,8 @@ describe('field contract resolution', () => {
 		const { ctx } = contextWith(request);
 		const submit = vi.fn();
 
-		const result = await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, { kind: 'person', givenName: 'Ada' }),
+		const result = await entityAdd.handle(
+			toolArgs(entityAdd, { kind: 'person', givenName: 'Ada' }),
 			fakeContext({ ...ctx, edit: { ...baseEdit, submit } }),
 		);
 		const envelope = assertStructuredError(result, 'upstream_failure');
@@ -327,8 +327,8 @@ describe('create-time pre-check from the contract', () => {
 		});
 		const { ctx } = contextWith(vi.fn().mockResolvedValue({}), submit);
 
-		const result = await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		const result = await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'other',
 				label: 'Any item',
 				extraFields: { instanceOf: 'Q163' },
@@ -351,10 +351,7 @@ describe('create-time pre-check from the contract', () => {
 		const submit = vi.fn();
 		const { ctx } = contextWith(vi.fn().mockResolvedValue({}), submit);
 
-		const result = await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, { kind: 'person' }),
-			ctx,
-		);
+		const result = await entityAdd.handle(toolArgs(entityAdd, { kind: 'person' }), ctx);
 		const envelope = assertStructuredError(result, 'invalid_input');
 		expect(envelope.message).toContain('one of: givenName or familyName is required');
 		expect(submit).not.toHaveBeenCalled();
@@ -371,8 +368,8 @@ describe('behaviour hooks', () => {
 		const request = vi.fn().mockResolvedValue({ search: [{ id: 'Q57', label: 'Python' }] });
 		const { ctx } = contextWith(request, submit);
 
-		await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'software',
 				label: 'Flameshot',
 				extraFields: { programmingLanguage: 'Python' },
@@ -389,8 +386,8 @@ describe('behaviour hooks', () => {
 		const submit = vi.fn();
 		const { ctx } = contextWith(vi.fn().mockResolvedValue({}), submit);
 
-		const result = await embeddableAddCitationSource.handle(
-			toolArgs(embeddableAddCitationSource, {
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, {
 				classKey: 'book',
 				title: 'A Book',
 				extraFields: { accessFile: JSON.stringify({ filepath: '/tmp/a.pdf', internal: true }) },

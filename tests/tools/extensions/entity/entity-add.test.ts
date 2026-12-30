@@ -3,7 +3,7 @@ import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { fakeContext } from '../../../helpers/fakeContext.ts';
 import { toolArgs } from '../../../helpers/toolArgs.ts';
 import { assertStructuredData, assertStructuredError } from '../../../helpers/structuredResult.ts';
-import { embeddableAddSemanticEntity } from '../../../../src/tools/extensions/embeddable-content/embeddable-add-semantic-entity.ts';
+import { entityAdd } from '../../../../src/tools/extensions/entity/entity-add.ts';
 import { dispatch } from '../../../../src/runtime/dispatcher.ts';
 
 const CREATED = {
@@ -33,12 +33,12 @@ function contextWith(result: unknown = CREATED, request?: (p: unknown) => unknow
 	return { mock, ctx, submit };
 }
 
-describe('embeddable-add-semantic-entity', () => {
+describe('entity-add', () => {
 	it('forwards the fictional-character alias field (contract-driven)', async () => {
 		const { ctx, submit } = contextWith();
 
-		await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'fictional-character',
 				givenName: 'Sherlock',
 				familyName: 'Holmes',
@@ -52,8 +52,8 @@ describe('embeddable-add-semantic-entity', () => {
 	it('forwards the person fields to the wiki action=addsemanticentity module', async () => {
 		const { ctx, submit } = contextWith();
 
-		const result = await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		const result = await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'person',
 				givenName: 'Ada',
 				familyName: 'Lovelace',
@@ -88,8 +88,8 @@ describe('embeddable-add-semantic-entity', () => {
 			search: [{ id: 'Q57', label: 'Python' }],
 		}));
 
-		await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'software',
 				label: 'Flameshot',
 				programmingLanguage: 'Python',
@@ -103,8 +103,8 @@ describe('embeddable-add-semantic-entity', () => {
 	it('forwards qid (uppercased) for an update and the comment as summary', async () => {
 		const { ctx, submit } = contextWith(UPDATED);
 
-		const result = await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		const result = await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'person',
 				qid: 'q777',
 				orcid: '0000-0002',
@@ -132,8 +132,8 @@ describe('embeddable-add-semantic-entity', () => {
 			},
 		});
 
-		const result = await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		const result = await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'person',
 				givenName: 'Ada',
 				familyName: 'Lovelace',
@@ -152,8 +152,8 @@ describe('embeddable-add-semantic-entity', () => {
 	it('forwards confirmDuplicate to force a create past the guard', async () => {
 		const { ctx, submit } = contextWith();
 
-		await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'software',
 				label: 'Flameshot',
 				confirmDuplicate: true,
@@ -169,8 +169,8 @@ describe('embeddable-add-semantic-entity', () => {
 			search: [{ id: 'Q777', label: 'Ada Lovelace' }],
 		}));
 
-		const result = await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		const result = await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'person',
 				givenName: 'Ada',
 				familyName: 'Lovelace',
@@ -187,8 +187,8 @@ describe('embeddable-add-semantic-entity', () => {
 	it('reports a lost create response as retry-safe when no matching item exists', async () => {
 		const { ctx } = contextWith({});
 
-		const result = await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, { kind: 'person', givenName: 'Ada' }),
+		const result = await entityAdd.handle(
+			toolArgs(entityAdd, { kind: 'person', givenName: 'Ada' }),
 			ctx,
 		);
 
@@ -200,8 +200,8 @@ describe('embeddable-add-semantic-entity', () => {
 	it('reports a lost update response as safe to re-run, without a search', async () => {
 		const { ctx, mock } = contextWith({});
 
-		const result = await embeddableAddSemanticEntity.handle(
-			toolArgs(embeddableAddSemanticEntity, {
+		const result = await entityAdd.handle(
+			toolArgs(entityAdd, {
 				kind: 'person',
 				qid: 'q777',
 				orcid: '0000-0002',
@@ -225,7 +225,7 @@ describe('embeddable-add-semantic-entity', () => {
 		});
 
 		const result = await dispatch(
-			embeddableAddSemanticEntity,
+			entityAdd,
 			ctx,
 		)({
 			kind: 'software',
@@ -238,6 +238,6 @@ describe('embeddable-add-semantic-entity', () => {
 	});
 
 	it('is annotated as a write tool so the read-only gate covers it', () => {
-		expect(embeddableAddSemanticEntity.annotations.readOnlyHint).toBe(false);
+		expect(entityAdd.annotations.readOnlyHint).toBe(false);
 	});
 });

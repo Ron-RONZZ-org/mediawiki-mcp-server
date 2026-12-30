@@ -18,7 +18,10 @@ describe('extensionPacks', () => {
 			'cargo',
 			'neowiki',
 			'wikibase',
-			'embeddable',
+			'content',
+			'source',
+			'entity',
+			'dataset',
 			'law',
 			'citation',
 			'animation',
@@ -65,24 +68,38 @@ describe('extensionPacks', () => {
 		expect(bucket?.extensionNames).toEqual(['Bucket']);
 	});
 
-	it('lists the current and legacy LibreScienceTools extension names', () => {
-		const embeddable = extensionPacks.find((p) => p.id === 'embeddable');
-		expect(embeddable?.extensionNames).toEqual(['LibreScienceTools', 'EmbeddableContent']);
+	it('lists the current and legacy LibreScienceTools extension names on every gated pack', () => {
+		for (const id of ['content', 'source', 'entity', 'dataset']) {
+			const pack = extensionPacks.find((p) => p.id === id);
+			expect(pack?.extensionNames, id).toEqual(['LibreScienceTools', 'EmbeddableContent']);
+		}
 	});
 
-	it('exposes the EmbeddableContent tools', () => {
-		const embeddable = extensionPacks.find((p) => p.id === 'embeddable');
-		expect(embeddable?.tools.map((t) => t.name)).toEqual([
-			'embeddable-add-special-content',
-			'embeddable-add-citation-source',
-			'embeddable-add-semantic-entity',
-			'embeddable-get-embed-content',
-			'embeddable-describe-entity-type',
-			'embeddable-resolve-authors',
-			'embeddable-authority-search',
-			'embeddable-dataset-upsert',
-			'embeddable-dataset-query',
-			'embeddable-dataset-status',
+	it('exposes the content pack tools', () => {
+		const pack = extensionPacks.find((p) => p.id === 'content');
+		expect(pack?.tools.map((t) => t.name)).toEqual(['content-add', 'content-get-embed']);
+	});
+
+	it('exposes the source pack tools', () => {
+		const pack = extensionPacks.find((p) => p.id === 'source');
+		expect(pack?.tools.map((t) => t.name)).toEqual([
+			'source-add',
+			'source-authority-search',
+			'source-resolve-authors',
+		]);
+	});
+
+	it('exposes the entity pack tools', () => {
+		const pack = extensionPacks.find((p) => p.id === 'entity');
+		expect(pack?.tools.map((t) => t.name)).toEqual(['entity-add', 'entity-describe-type']);
+	});
+
+	it('exposes the dataset pack tools', () => {
+		const pack = extensionPacks.find((p) => p.id === 'dataset');
+		expect(pack?.tools.map((t) => t.name)).toEqual([
+			'dataset-upsert',
+			'dataset-query',
+			'dataset-status',
 		]);
 	});
 

@@ -8,7 +8,7 @@ import type { ToolContext } from '../../../runtime/context.ts';
  * answer was lost mid-flight; these helpers re-read the wiki and turn the
  * ambiguity into a verdict the caller can act on before it retries.
  *
- * The verdicts differ from the EmbeddableContent add tools in one
+ * The verdicts differ from the LibreScienceTools add tools in one
  * important way: wbeditentity has NO duplication guard, so a lost CREATE
  * is never declared retry-safe on a negative search — a blind retry could
  * create a second entity. Only the positive direction (the entity exists)

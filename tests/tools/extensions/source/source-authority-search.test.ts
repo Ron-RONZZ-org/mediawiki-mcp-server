@@ -3,14 +3,14 @@ import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { contextOn } from '../../../helpers/fakeContext.ts';
 import { toolArgs } from '../../../helpers/toolArgs.ts';
 import { assertStructuredData, assertStructuredError } from '../../../helpers/structuredResult.ts';
-import { embeddableAuthoritySearch } from '../../../../src/tools/extensions/embeddable-content/embeddable-authority-search.ts';
+import { sourceAuthoritySearch } from '../../../../src/tools/extensions/source/source-authority-search.ts';
 
 function contextReturning(payload: unknown) {
 	const mwn = createMockMwn({ request: vi.fn().mockResolvedValue(payload) });
 	return { mwn, ctx: contextOn(mwn) };
 }
 
-describe('embeddable-authority-search', () => {
+describe('source-authority-search', () => {
 	it('sends a DOI lookup with the API defaults and returns the shaped records', async () => {
 		const { mwn, ctx } = contextReturning({
 			authoritysearch: {
@@ -27,8 +27,8 @@ describe('embeddable-authority-search', () => {
 			},
 		});
 
-		const result = await embeddableAuthoritySearch.handle(
-			toolArgs(embeddableAuthoritySearch, {
+		const result = await sourceAuthoritySearch.handle(
+			toolArgs(sourceAuthoritySearch, {
 				kind: 'work',
 				doi: '10.1/x',
 				resolveLocal: true,
@@ -59,8 +59,8 @@ describe('embeddable-authority-search', () => {
 			authoritysearch: { records: [{ kind: 'work', record: { title: 'A Book' } }], warnings: [] },
 		});
 
-		await embeddableAuthoritySearch.handle(
-			toolArgs(embeddableAuthoritySearch, {
+		await sourceAuthoritySearch.handle(
+			toolArgs(sourceAuthoritySearch, {
 				kind: 'work',
 				mode: 'harvest',
 				wikidataId: 'Q1',
@@ -85,8 +85,8 @@ describe('embeddable-authority-search', () => {
 	it('reports an upstream failure when the wiki predates the module', async () => {
 		const { ctx } = contextReturning({ error: { code: 'unknown_action' } });
 
-		const result = await embeddableAuthoritySearch.handle(
-			toolArgs(embeddableAuthoritySearch, { kind: 'person', query: 'Ada Lovelace' }),
+		const result = await sourceAuthoritySearch.handle(
+			toolArgs(sourceAuthoritySearch, { kind: 'person', query: 'Ada Lovelace' }),
 			ctx,
 		);
 

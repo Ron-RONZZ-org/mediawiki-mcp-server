@@ -1,7 +1,7 @@
 # LibreScienceTools (formerly EmbeddableContent) field contract
 
 `field-contract.json` is emitted by the **ronzz-wikibase** repo — the
-EmbeddableContent extension's `maintenance/emitFieldContract.php`, a pure
+LibreScienceTools extension's `maintenance/emitFieldContract.php`, a pure
 projection of the Flow field maps (the single authoring source for the Add*
 flows). It is a JSON Schema draft 2020-12 document (version 3): per flow the
 `$defs` hold one schema per field, each kind/class carries its `properties`
@@ -45,7 +45,7 @@ release and no fixture refresh.
   exercising the compiler's features (flows, `$ref` fields, create rules,
   hooks, clearable fields, quarantine); it is not a copy of the wiki's field
   lists.
-- `tests/tools/extensions/embeddable-content/field-contract.test.ts`
+- `tests/wikis/extensions/libresciencetools/field-contract.test.ts`
   validates that fixture against the meta-schema and compiles every field and
   create rule in Ajv 2020 strict mode.
 - `scripts/check-live-contract.mjs` (`npm run check:live-contract`) fetches
@@ -57,19 +57,19 @@ release and no fixture refresh.
 
 The `dataset-*.json` and `validation-report.schema.json` files in this
 directory are the **same pinned-copy rule** for the curated-dataset pipeline.
-They are emitted by the ronzz-wikibase EmbeddableContent extension
+They are emitted by the ronzz-wikibase LibreScienceTools extension
 (`maintenance/emitDatasetContract.php`) and copied verbatim:
 
 - `dataset-manifest.schema.json` — the manifest (one dataset, N tables).
 - `dataset-envelope.schema.json` — `{ manifest, validation_report, manifest_path }`,
-  the shape `pdf-figures-mcp extract_pdf_table` returns and `embeddable-dataset-upsert`
+  the shape `pdf-figures-mcp extract_pdf_table` returns and `dataset-upsert`
   accepts.
 - `validation-report.schema.json` — the report shared by the extractor and the
   wiki.
 - `dataset-store-fields.json` — manifest path → SQL column, `requiredFor`
   (`validate` / `apply`) and the wiki-generated fields.
 - `dataset-manifest.example.json` — the golden fixture, validated by
-  `tests/tools/extensions/embeddable-content/dataset-contract.test.ts`.
+  `tests/tools/extensions/dataset/dataset-contract.test.ts`.
 
 Refresh after a wiki-side change:
 

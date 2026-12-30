@@ -3,7 +3,7 @@ import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { fakeContext } from '../../../helpers/fakeContext.ts';
 import { toolArgs } from '../../../helpers/toolArgs.ts';
 import { assertStructuredData, assertStructuredError } from '../../../helpers/structuredResult.ts';
-import { embeddableAddSpecialContent } from '../../../../src/tools/extensions/embeddable-content/embeddable-add-special-content.ts';
+import { contentAdd } from '../../../../src/tools/extensions/content/content-add.ts';
 import { dispatch } from '../../../../src/runtime/dispatcher.ts';
 
 const CREATED = {
@@ -27,12 +27,12 @@ function contextWith(result: unknown = CREATED, request?: (p: unknown) => unknow
 	return { mock, ctx, submit };
 }
 
-describe('embeddable-add-special-content', () => {
+describe('content-add', () => {
 	it('forwards comma/semicolon-separated authors and sources', async () => {
 		const { ctx, submit } = contextWith();
 
-		const result = await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		const result = await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				label: 'Joint work',
 				content: 'Hello.',
@@ -55,8 +55,8 @@ describe('embeddable-add-special-content', () => {
 	it('forwards the raw fields to the wiki action=addspecialcontent module', async () => {
 		const { ctx, submit } = contextWith();
 
-		const result = await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		const result = await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				label: 'Ada was first',
 				content: 'Ada was first.',
@@ -90,8 +90,8 @@ describe('embeddable-add-special-content', () => {
 	it('forwards the math note and the quotation translations', async () => {
 		const { ctx, submit } = contextWith();
 
-		await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'math',
 				label: 'E = mc²',
 				content: 'E = mc^2',
@@ -102,8 +102,8 @@ describe('embeddable-add-special-content', () => {
 		expect(submit.mock.calls[0][1]).toMatchObject({ note: 'See $E$ for the energy.' });
 
 		const second = contextWith();
-		await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				label: 'q',
 				content: 'hi',
@@ -120,8 +120,8 @@ describe('embeddable-add-special-content', () => {
 	it('leaves blank fields out of the request', async () => {
 		const { ctx, submit } = contextWith();
 
-		await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'code-snippet',
 				label: 'loop',
 				content: 'for i in x',
@@ -143,8 +143,8 @@ describe('embeddable-add-special-content', () => {
 			],
 		}));
 
-		await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'code-snippet',
 				label: 'loop',
 				content: 'for i in x',
@@ -159,8 +159,8 @@ describe('embeddable-add-special-content', () => {
 	it('errors when a programmingLanguage label resolves to nothing', async () => {
 		const { ctx, submit } = contextWith(CREATED, () => ({ search: [] }));
 
-		const result = await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		const result = await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'code-snippet',
 				label: 'loop',
 				content: 'for i in x',
@@ -177,8 +177,8 @@ describe('embeddable-add-special-content', () => {
 	it('forwards qid (uppercased) for an update', async () => {
 		const { ctx, submit } = contextWith(UPDATED);
 
-		const result = await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		const result = await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				qid: 'q777',
 				content: 'New words.',
@@ -195,8 +195,8 @@ describe('embeddable-add-special-content', () => {
 	it('passes the comment as the edit summary', async () => {
 		const { ctx, submit } = contextWith();
 
-		await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				label: 'x',
 				content: 'y',
@@ -219,8 +219,8 @@ describe('embeddable-add-special-content', () => {
 			},
 		});
 
-		const result = await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		const result = await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				label: 'Ada was first',
 				content: 'Ada was first.',
@@ -240,8 +240,8 @@ describe('embeddable-add-special-content', () => {
 	it('forwards confirmDuplicate to force a create past the guard', async () => {
 		const { ctx, submit } = contextWith();
 
-		await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				label: 'x',
 				content: 'y',
@@ -259,8 +259,8 @@ describe('embeddable-add-special-content', () => {
 			search: [{ id: 'Q777', label: 'x' }],
 		}));
 
-		const result = await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		const result = await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				label: 'x',
 				content: 'y',
@@ -280,8 +280,8 @@ describe('embeddable-add-special-content', () => {
 			search: [{ id: 'Q777', label: 'x' }],
 		}));
 
-		await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				label: 'x',
 				content: 'y',
@@ -299,8 +299,8 @@ describe('embeddable-add-special-content', () => {
 	it('reports a lost create response as retry-safe when no matching item exists', async () => {
 		const { ctx } = contextWith({});
 
-		const result = await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		const result = await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				label: 'x',
 				content: 'y',
@@ -317,8 +317,8 @@ describe('embeddable-add-special-content', () => {
 	it('reports a lost update response as safe to re-run, without a search', async () => {
 		const { ctx, mock } = contextWith({});
 
-		const result = await embeddableAddSpecialContent.handle(
-			toolArgs(embeddableAddSpecialContent, {
+		const result = await contentAdd.handle(
+			toolArgs(contentAdd, {
 				kind: 'quotation',
 				qid: 'q777',
 				content: 'New words.',
@@ -342,7 +342,7 @@ describe('embeddable-add-special-content', () => {
 		});
 
 		const result = await dispatch(
-			embeddableAddSpecialContent,
+			contentAdd,
 			ctx,
 		)({
 			kind: 'quotation',
@@ -357,6 +357,6 @@ describe('embeddable-add-special-content', () => {
 	});
 
 	it('is annotated as a write tool so the read-only gate covers it', () => {
-		expect(embeddableAddSpecialContent.annotations.readOnlyHint).toBe(false);
+		expect(contentAdd.annotations.readOnlyHint).toBe(false);
 	});
 });

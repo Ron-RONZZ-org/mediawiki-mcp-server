@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **Pack split and tool renames**: the monolithic `embeddable` pack is split into
+  domain packs, and the `embeddable-` tool-name prefix is dropped (no aliases).
+  Rename client references:
+  - `content` pack: `embeddable-add-special-content` → `content-add`,
+    `embeddable-get-embed-content` → `content-get-embed`;
+  - `source` pack: `embeddable-add-citation-source` → `source-add`,
+    `embeddable-authority-search` → `source-authority-search`,
+    `embeddable-resolve-authors` → `source-resolve-authors`;
+  - `entity` pack: `embeddable-add-semantic-entity` → `entity-add`,
+    `embeddable-describe-entity-type` → `entity-describe-type`;
+  - `dataset` pack: `embeddable-dataset-upsert` → `dataset-upsert`,
+    `embeddable-dataset-status` → `dataset-status`,
+    `embeddable-dataset-query` → `dataset-query`.
+  Shared extension code lives under `src/wikis/extensions/libresciencetools/`;
+  every gated pack accepts the renamed `LibreScienceTools` extension name (and
+  the legacy `EmbeddableContent` during rollout).
+
 ### Changed
 
 - The EmbeddableContent extension was renamed to **LibreScienceTools** on the wiki. Packs gated on it now accept both extension names in siteinfo (`LibreScienceTools`, falling back to the legacy `EmbeddableContent`) during the rollout, and the field-contract fetch tries `action=libresciencetools-contract` before the legacy `action=embeddable-contract`.

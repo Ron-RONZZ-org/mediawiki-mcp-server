@@ -42,7 +42,7 @@ interface ImageFactsFieldContract {
  * Fetches the image-facts vocabulary from the wiki's own
  * action=imagefacts-fields endpoint: the image class/property ids and the
  * preseeded license label => Q-id map. Returns undefined on a wiki whose
- * EmbeddableContent predates the endpoint.
+ * LibreScienceTools predates the endpoint.
  */
 async function fetchImageFacts(ctx: ToolContext): Promise<ImageFactsFieldContract | undefined> {
 	const mwn = await ctx.mwn();
@@ -80,7 +80,7 @@ interface SpecialContentFieldContract {
 /**
  * Fetches the special-content field contract from the wiki's own
  * action=addspecialcontent-fields endpoint. Returns undefined when the wiki
- * did not answer it (an EmbeddableContent version too old to serve it).
+ * did not answer it (a LibreScienceTools version too old to serve it).
  */
 async function fetchSpecialContentFields(
 	ctx: ToolContext,
@@ -139,7 +139,7 @@ async function fetchSpecialContentFields(
 /**
  * Fetches the citation-source field contract from the wiki's own
  * action=addsource-fields endpoint. Returns undefined when the wiki did not
- * answer it (an EmbeddableContent version too old to serve it).
+ * answer it (a LibreScienceTools version too old to serve it).
  */
 async function fetchCitationSource(ctx: ToolContext): Promise<SourceFieldContract | undefined> {
 	const mwn = await ctx.mwn();
@@ -164,10 +164,10 @@ const inputSchema = {
 		),
 } as const;
 
-export const embeddableDescribeEntityType: Tool<typeof inputSchema> = {
-	name: 'embeddable-describe-entity-type',
+export const entityDescribeType: Tool<typeof inputSchema> = {
+	name: 'entity-describe-type',
 	description:
-		'Returns the field tables, resolved property IDs and a ready-to-submit example for the EmbeddableContent Add* flows, as the discovery counterpart of embeddable-add-special-content, embeddable-add-citation-source and embeddable-add-semantic-entity. Enabled only when the wiki has the EmbeddableContent extension.\n\nCall this before the add tools to see exactly which fields a kind or class exposes, which properties they are stored on (resolved on this wiki), and a JSON example of a full submission. The image-facts section returns the license label => Q-id map, so an upload can resolve a license without a fuzzy entity search.',
+		'Returns the field tables, resolved property IDs and a ready-to-submit example for the LibreScienceTools Add* flows, as the discovery counterpart of content-add, source-add and entity-add. Enabled only when the wiki has the LibreScienceTools extension.\n\nCall this before the add tools to see exactly which fields a kind or class exposes, which properties they are stored on (resolved on this wiki), and a JSON example of a full submission. The image-facts section returns the license label => Q-id map, so an upload can resolve a license without a fuzzy entity search.',
 	inputSchema,
 	annotations: {
 		title: 'Describe entity type',
@@ -218,19 +218,19 @@ export const embeddableDescribeEntityType: Tool<typeof inputSchema> = {
 		if (kind === 'citation-source' && citationSource === undefined) {
 			return ctx.format.error(
 				'upstream_failure',
-				'The wiki did not answer action=addsource-fields — its EmbeddableContent version is too old to serve the source field contract.',
+				'The wiki did not answer action=addsource-fields — its LibreScienceTools version is too old to serve the source field contract.',
 			);
 		}
 		if (kind === 'image-facts' && imageFacts === undefined) {
 			return ctx.format.error(
 				'upstream_failure',
-				'The wiki did not answer action=imagefacts-fields — its EmbeddableContent version is too old to serve the image-facts vocabulary.',
+				'The wiki did not answer action=imagefacts-fields — its LibreScienceTools version is too old to serve the image-facts vocabulary.',
 			);
 		}
 		if (kind === 'special-content' && specialContent === undefined) {
 			return ctx.format.error(
 				'upstream_failure',
-				'The wiki did not answer action=addspecialcontent-fields — its EmbeddableContent version is too old to serve the special-content field contract.',
+				'The wiki did not answer action=addspecialcontent-fields — its LibreScienceTools version is too old to serve the special-content field contract.',
 			);
 		}
 		const semanticEntity =
@@ -240,7 +240,7 @@ export const embeddableDescribeEntityType: Tool<typeof inputSchema> = {
 		if (kind === 'semantic-entity' && semanticEntity === undefined) {
 			return ctx.format.error(
 				'upstream_failure',
-				'The wiki did not answer action=addsemanticentity-fields — its EmbeddableContent version is too old to serve the semantic-entity field contract.',
+				'The wiki did not answer action=addsemanticentity-fields — its LibreScienceTools version is too old to serve the semantic-entity field contract.',
 			);
 		}
 		// The property ids come from the wiki's config (via the fields
@@ -332,7 +332,7 @@ const SEMANTIC_EXAMPLES: Record<string, Record<string, string>> = {
 /**
  * Fetches the semantic-entity field contract from the wiki's own
  * action=addsemanticentity-fields endpoint. Returns undefined when the wiki
- * did not answer it (an EmbeddableContent version too old to serve it).
+ * did not answer it (a LibreScienceTools version too old to serve it).
  */
 async function fetchSemanticEntityFields(
 	ctx: ToolContext,

@@ -22,7 +22,7 @@ const CONTROL_FIELDS = ['comment'] as const;
 export const createGeogebra: Tool<typeof inputSchema> = {
 	name: 'geogebra-create',
 	description:
-		'Creates a GeoGebra: page and its semantic item in one call on a wiki with the EmbeddableContent and GeoGebra extensions. `page` and `content` are required; `content` is the raw GeoGebra command block (one complete command per line, content model text). The item is labelled "<leaf title> (GeoGebra)" and classified `instance of GeoGebra worksheet`; the optional facts become its statements: attributedTo (author entities), author (free-text author name), source (source-work entities), sourceUrl, year, license, licenseInfo and topic. A missing author or license is allowed (the returned missingAuthorship flag is true and the page shows a Fix banner). Use geogebra-update for an existing page. Resolve entity IDs with wikibase-search-entities first.',
+		'Creates a GeoGebra: page and its semantic item in one call on a wiki with the LibreScienceTools and GeoGebra extensions. `page` and `content` are required; `content` is the raw GeoGebra command block (one complete command per line, content model text). The item is labelled "<leaf title> (GeoGebra)" and classified `instance of GeoGebra worksheet`; the optional facts become its statements: attributedTo (author entities), author (free-text author name), source (source-work entities), sourceUrl, year, license, licenseInfo and topic. A missing author or license is allowed (the returned missingAuthorship flag is true and the page shows a Fix banner). Use geogebra-update for an existing page. Resolve entity IDs with wikibase-search-entities first.',
 	inputSchema,
 	jsonSchema: () => buildAddToolJsonSchema('animation', inputSchema),
 	annotations: {

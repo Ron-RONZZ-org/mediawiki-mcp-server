@@ -4,7 +4,10 @@ import { bucketPack } from './bucket/index.ts';
 import { cargoPack } from './cargo/index.ts';
 import { neowikiPack } from './neowiki/index.ts';
 import { wikibasePack } from './wikibase/index.ts';
-import { embeddableContentPack } from './embeddable-content/index.ts';
+import { contentPack } from './content/index.ts';
+import { sourcePack } from './source/index.ts';
+import { entityPack } from './entity/index.ts';
+import { datasetPack } from './dataset/index.ts';
 import { lawPack } from './law/index.ts';
 import { wikibaseCitationPack } from './wikibase-citation/index.ts';
 import { animationsPack } from './animations/index.ts';
@@ -103,7 +106,10 @@ export const extensionPacks: readonly ExtensionPack[] = [
 	cargoPack,
 	neowikiPack,
 	wikibasePack,
-	embeddableContentPack,
+	contentPack,
+	sourcePack,
+	entityPack,
+	datasetPack,
 	lawPack,
 	wikibaseCitationPack,
 	animationsPack,
