@@ -8,6 +8,7 @@ import { resolveSectionName } from '../services/sectionService.ts';
 import { formatEditComment } from '../wikis/utils.ts';
 import { findReplaceSplice } from '../services/findReplace.ts';
 import { submitPageEdit } from '../services/pageEdit.ts';
+import { type ContentText, hashText, resolveRequiredText } from '../services/contentSource.ts';
 import { sectionHeadingError } from '../services/sectionHeadingGuard.ts';
 import { subsectionRemovalError } from '../services/subsectionGuard.ts';
 import { unreadContentError } from '../services/unreadContentGuard.ts';
@@ -35,6 +36,12 @@ const inputSchema = {
 		.optional()
 		.describe(
 			'The content to write, in the existing page\'s content model. Required for every operation except find-replace, and refused for that one. A section replace includes the section heading: begin the source with that heading (get-page with section set returns it), or with a new heading at the same level to rename the section. A source that does not open with a heading at the section\'s level is refused, because it would delete the heading. An appended source that opens a new section must begin on its own line, as in "\\n\\n== History ==\\n\\nBody."; without the leading newline the heading runs on from the last line of the page and is not recognised as a heading.',
+		),
+	sourcePath: z
+		.string()
+		.optional()
+		.describe(
+			'Absolute path of a local file whose text becomes the source, read from inside an allowed content root (MCP_CONTENT_ROOTS, default /veramiko). Pass source or sourcePath, not both. The response echoes contentSha256 and contentBytes of the text written.',
 		),
 	find: z
 		.string()
@@ -104,6 +111,14 @@ type UpdatePageArgs = z.infer<z.ZodObject<typeof inputSchema>>;
 type WritePlan =
 	| { readonly error: string }
 	| { readonly operation: 'find-replace'; readonly find: string; readonly replaceWith: string }
+	| {
+			readonly operation: 'replace' | 'append' | 'prepend';
+			readonly source?: string;
+			readonly sourcePath?: string;
+	  };
+
+type ResolvedWritePlan =
+	| { readonly operation: 'find-replace'; readonly find: string; readonly replaceWith: string }
 	| { readonly operation: 'replace' | 'append' | 'prepend'; readonly source: string };
 
 function writePlan(args: UpdatePageArgs): WritePlan {
@@ -130,6 +145,7 @@ function writePlan(args: UpdatePageArgs): WritePlan {
 			error: `Section ${section} names a different section once the page changes, so replacing a section needs latestId to say which revision the number was read from. Any get-page read that returns wikitext reports it as latestRevisionId.`,
 		};
 	}
+	const { sourcePath } = args;
 	if (resolved === 'find-replace') {
 		if (find === undefined || replaceWith === undefined) {
 			return {
@@ -137,16 +153,19 @@ function writePlan(args: UpdatePageArgs): WritePlan {
 					"operation 'find-replace' needs find, the existing wikitext to rewrite, and replaceWith, what it becomes.",
 			};
 		}
-		if (source !== undefined) {
+		if (source !== undefined || sourcePath !== undefined) {
 			return {
 				error:
-					"operation 'find-replace' rewrites only the text find matches, so it takes no source. To overwrite the whole target instead, send source with operation 'replace'.",
+					"operation 'find-replace' rewrites only the text find matches, so it takes no source or sourcePath. To overwrite the whole target instead, send source with operation 'replace'.",
 			};
 		}
 		return { operation: resolved, find, replaceWith };
 	}
-	if (source === undefined) {
-		return { error: `operation '${resolved}' needs source, the content to write.` };
+	if (source !== undefined && sourcePath !== undefined) {
+		return { error: 'Pass source or sourcePath, not both.' };
+	}
+	if (source === undefined && sourcePath === undefined) {
+		return { error: `operation '${resolved}' needs source, the content to write (or sourcePath).` };
 	}
 	if (find !== undefined || replaceWith !== undefined) {
 		return {
@@ -167,7 +186,11 @@ function writePlan(args: UpdatePageArgs): WritePlan {
 				"removeSubsections confirms a section replace that drops the subsections nested under it, so it applies only to operation 'replace' with section set.",
 		};
 	}
-	return { operation: resolved, source };
+	return {
+		operation: resolved,
+		...(source !== undefined ? { source } : {}),
+		...(sourcePath !== undefined ? { sourcePath } : {}),
+	};
 }
 
 // Every write shares its title, summary, scope and flags; only the field
@@ -224,14 +247,14 @@ async function findReplace(
 			text: splice.text,
 			...(splice.baseRevisionId !== undefined ? { baserevid: splice.baseRevisionId } : {}),
 		},
-		args,
+		{ ...args, content: hashText(splice.text) },
 	);
 }
 
 export const updatePage: Tool<typeof inputSchema> = {
 	name: 'update-page',
 	description:
-		"Writes to an existing wiki page and returns the new revision ID. On a Wikibase repository the response also carries `wikibaseItem`: the Q-id of the item sitelinked to the page, or null when the page has no item; use it instead of searching for the item. Fails if the page does not exist; for new pages, use create-page. operation says what the write does and section says where: omit section to act on the whole page, or set it to confine the write to one section. For changing part of a page, use operation='find-replace', which carries only the text being rewritten, so nothing outside find can be lost and the rest of the page never has to travel to or from the caller; a find that matches nothing, or more than one place, is refused without writing, which also makes it safe to resend a call whose result never arrived. For replacing a target outright, use operation='replace', whose source must carry every byte meant to survive; it is refused when source would shorten a target too large for one read to return whole, since the rest was never seen. With section set it also takes out every subsection nested under that section, is refused when source would drop them, is refused when source does not begin with the section's heading or introduces a sibling heading, and needs latestId to say which revision the section number was read from. operation='append' and 'prepend' add a delta: a new section at the end of the page is an append whose source begins with the heading, and with section set a prepend inserts one immediately above that section. Pass latestId (reported as latestRevisionId by any get-page read that returns wikitext) for edit-conflict detection: the write is rejected rather than silently clobbering a concurrent change. Each call is a separate revision, and resending an append or prepend whose result never arrived adds the delta a second time.",
+		"Writes to an existing wiki page and returns the new revision ID. The text comes from source or from a local file named by sourcePath (mutually exclusive, with sourcePath the server reads the file itself and the response echoes contentSha256 and contentBytes). On a Wikibase repository the response also carries `wikibaseItem`: the Q-id of the item sitelinked to the page, or null when the page has no item; use it instead of searching for the item. Fails if the page does not exist; for new pages, use create-page. operation says what the write does and section says where: omit section to act on the whole page, or set it to confine the write to one section. For changing part of a page, use operation='find-replace', which carries only the text being rewritten, so nothing outside find can be lost and the rest of the page never has to travel to or from the caller; a find that matches nothing, or more than one place, is refused without writing, which also makes it safe to resend a call whose result never arrived. For replacing a target outright, use operation='replace', whose source must carry every byte meant to survive; it is refused when source would shorten a target too large for one read to return whole, since the rest was never seen. With section set it also takes out every subsection nested under that section, is refused when source would drop them, is refused when source does not begin with the section's heading or introduces a sibling heading, and needs latestId to say which revision the section number was read from. operation='append' and 'prepend' add a delta: a new section at the end of the page is an append whose source begins with the heading, and with section set a prepend inserts one immediately above that section. Pass latestId (reported as latestRevisionId by any get-page read that returns wikitext) for edit-conflict detection: the write is rejected rather than silently clobbering a concurrent change. Each call is a separate revision, and resending an append or prepend whose result never arrived adds the delta a second time.",
 	inputSchema,
 	annotations: {
 		title: 'Update page',
@@ -248,9 +271,21 @@ export const updatePage: Tool<typeof inputSchema> = {
 	target: (a) => a.title,
 
 	async handle(args, ctx: ToolContext): Promise<CallToolResult> {
-		const plan = writePlan(args);
-		if ('error' in plan) {
-			return ctx.format.invalidInput(plan.error);
+		const requested = writePlan(args);
+		if ('error' in requested) {
+			return ctx.format.invalidInput(requested.error);
+		}
+		let plan: ResolvedWritePlan;
+		let content: ContentText | undefined;
+		if (requested.operation === 'find-replace') {
+			plan = requested;
+		} else {
+			const text = resolveRequiredText(requested.source, requested.sourcePath, 'source');
+			if (!text.ok) {
+				return ctx.format.invalidInput(text.message);
+			}
+			content = text.content;
+			plan = { operation: requested.operation, source: content.text };
 		}
 		const mwn = await ctx.mwn();
 		let writeArgs = args;
@@ -288,12 +323,9 @@ export const updatePage: Tool<typeof inputSchema> = {
 				return ctx.format.invalidInput(removalError);
 			}
 		}
-		return submitPageEdit(
-			ctx,
-			mwn,
-			'update page',
-			buildEditParams(ctx, writeArgs, plan),
-			writeArgs,
-		);
+		return submitPageEdit(ctx, mwn, 'update page', buildEditParams(ctx, writeArgs, plan), {
+			...writeArgs,
+			...(content !== undefined ? { content } : {}),
+		});
 	},
 };

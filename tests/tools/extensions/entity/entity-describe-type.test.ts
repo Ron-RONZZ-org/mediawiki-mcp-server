@@ -283,4 +283,35 @@ describe('entity-describe-type', () => {
 		expect(data.citationSource).toBeUndefined();
 		expect(data.semanticEntity).toBeUndefined();
 	});
+
+	it('reports the contract-driven animation flow and its fields', async () => {
+		const ctx = contextWith();
+
+		const result = await entityDescribeType.handle(
+			toolArgs(entityDescribeType, { kind: 'animation' }),
+			ctx,
+		);
+
+		const data = assertStructuredData(result);
+		expect(data.animation.fields.map((f: { name: string }) => f.name)).toEqual(
+			expect.arrayContaining(['page', 'content', 'attributedTo', 'license']),
+		);
+		expect(data.animation.requiredOnCreate).toEqual(expect.arrayContaining(['page', 'content']));
+		expect(data.specialContent).toBeUndefined();
+		expect(data.semanticEntity).toBeUndefined();
+	});
+
+	it('reports the lego contract flow too', async () => {
+		const ctx = contextWith();
+
+		const result = await entityDescribeType.handle(
+			toolArgs(entityDescribeType, { kind: 'lego' }),
+			ctx,
+		);
+
+		const data = assertStructuredData(result);
+		expect(data.lego.fields.map((f: { name: string }) => f.name)).toEqual(
+			expect.arrayContaining(['page', 'manual']),
+		);
+	});
 });

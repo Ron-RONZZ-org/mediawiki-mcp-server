@@ -3,7 +3,10 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
 import { resolveVocabulary } from '../../../wikis/extensions/libresciencetools/vocabulary.ts';
-import { ensureContract } from '../../../wikis/extensions/libresciencetools/fieldContract.ts';
+import {
+	ensureContract,
+	type FlowContract,
+} from '../../../wikis/extensions/libresciencetools/fieldContract.ts';
 
 interface SourceFieldContract {
 	classes: {
@@ -155,14 +158,77 @@ async function fetchCitationSource(ctx: ToolContext): Promise<SourceFieldContrac
 	return fields;
 }
 
+const CONTRACT_FLOW_KINDS = ['animation', 'lego'] as const;
+
 const inputSchema = {
 	kind: z
-		.enum(['special-content', 'citation-source', 'semantic-entity', 'image-facts'])
+		.enum([
+			'special-content',
+			'citation-source',
+			'semantic-entity',
+			'image-facts',
+			'animation',
+			'lego',
+		])
 		.optional()
 		.describe(
-			'Narrow the report to one family: the special-content Add* forms (quotation, math, code-snippet), the citation-source AddSource classes, the semantic-entity Add* forms (person, agent, software, collective, fictional-character, other), or the image-facts vocabulary (image class/property ids + the preseeded license label => Q-id map). Omitted, all are returned.',
+			'Narrow the report to one family: the special-content Add* forms (quotation, math, code-snippet), the citation-source AddSource classes, the semantic-entity Add* forms (person, agent, software, collective, fictional-character, other), the image-facts vocabulary (image class/property ids + the preseeded license label => Q-id map), or one of the contract-driven flows — animation (HTML animations and GeoGebra constructions share it) or lego. Omitted, all are returned.',
 		),
 } as const;
+
+/** Field table of one contract-driven flow (the animation and lego add tools read it). */
+interface ContractFlowSection {
+	fields: { name: string; type?: string; description?: string }[];
+	requiredOnCreate: string[];
+	clearableFields: string[];
+	example?: Record<string, string>;
+}
+
+const CONTRACT_FLOW_EXAMPLES: Record<string, Record<string, string>> = {
+	animation: {
+		page: 'PolymerBasics/Newman',
+		content:
+			'<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Newman</title>\n</head>\n<body></body>\n</html>',
+		attributedTo: 'Q94',
+		license: 'Q613',
+		year: '2026',
+	},
+	lego: {
+		page: 'Christmas market stall',
+		manual: '<!DOCTYPE html><html><head><title>Manual</title></head><body></body></html>',
+		designer: 'Q94',
+		license: 'Q613',
+		setNumber: '10300',
+	},
+};
+
+function describeContractFlow(flowName: string, flow: FlowContract): ContractFlowSection {
+	const defs = flow.$defs;
+	const group = flow.kinds ?? flow.classes ?? {};
+	const required = new Set<string>();
+	for (const entry of Object.values(group)) {
+		const create = entry.create as { required?: unknown } | undefined;
+		const listed = Array.isArray(create?.required) ? create.required : [];
+		for (const field of listed) {
+			if (typeof field === 'string') {
+				required.add(field);
+			}
+		}
+	}
+	const requiredOnCreate = [...required];
+	const fields = Object.entries(defs).map(([name, schema]) => ({
+		name,
+		...(typeof schema.type === 'string' ? { type: schema.type } : {}),
+		...(typeof schema.description === 'string' ? { description: schema.description } : {}),
+	}));
+	const example = CONTRACT_FLOW_EXAMPLES[flowName];
+	return {
+		fields,
+		requiredOnCreate,
+		clearableFields: flow.clearableFields ?? [],
+		...(example !== undefined ? { example } : {}),
+	};
+}
 
 export const entityDescribeType: Tool<typeof inputSchema> = {
 	name: 'entity-describe-type',
@@ -233,6 +299,27 @@ export const entityDescribeType: Tool<typeof inputSchema> = {
 				'The wiki did not answer action=addspecialcontent-fields — its LibreScienceTools version is too old to serve the special-content field contract.',
 			);
 		}
+		const contractFlows: Record<string, ContractFlowSection> = {};
+		const wantedFlows: readonly string[] =
+			kind === undefined
+				? CONTRACT_FLOW_KINDS
+				: (CONTRACT_FLOW_KINDS as readonly string[]).includes(kind)
+					? [kind]
+					: [];
+		for (const flowName of wantedFlows) {
+			const flow = contractResult.ok ? contractResult.entry.contract.flows[flowName] : undefined;
+			if (flow !== undefined) {
+				contractFlows[flowName] = describeContractFlow(flowName, flow);
+			}
+		}
+		if (wantedFlows.length > 0 && Object.keys(contractFlows).length === 0) {
+			return ctx.format.error(
+				'upstream_failure',
+				contractResult.ok
+					? `The wiki contract carries no ${wantedFlows.join(' or ')} flow — its LibreScienceTools version may predate it.`
+					: contractResult.message,
+			);
+		}
 		const semanticEntity =
 			kind === undefined || kind === 'semantic-entity'
 				? await fetchSemanticEntityFields(ctx)
@@ -270,6 +357,7 @@ export const entityDescribeType: Tool<typeof inputSchema> = {
 					semanticPropertyIds?.fictionalCharacter ?? vocabulary.fictionalCharacter,
 			},
 			...(specialContent !== undefined ? { specialContent } : {}),
+			...contractFlows,
 			...(citationSource !== undefined ? { citationSource } : {}),
 			...(semanticEntity !== undefined ? { semanticEntity } : {}),
 			...(imageFacts !== undefined ? { imageFacts } : {}),

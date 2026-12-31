@@ -3,6 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
 import { argString } from '../../../wikis/extensions/libresciencetools/fieldValues.ts';
+import { resolveContentField } from '../../../services/contentSource.ts';
 import {
 	buildAddToolJsonSchema,
 	ensureContract,
@@ -14,10 +15,25 @@ import {
 // animation flow of the contract is the field set. The tool's JSON Schema is
 // built from the live contract; only the static control arguments live here.
 const inputSchema = {
+	page: z
+		.string()
+		.describe('The GeoGebra: page name (the namespace is implied), e.g. "CircleTangent".'),
+	content: z
+		.string()
+		.optional()
+		.describe(
+			'The raw GeoGebra command block: one complete command per line. Pass content or sourcePath, not both.',
+		),
+	sourcePath: z
+		.string()
+		.optional()
+		.describe(
+			'Absolute path of a local file whose text becomes content, read from inside an allowed content root (MCP_CONTENT_ROOTS, default /veramiko). The response echoes contentSha256 and contentBytes of the text written. Pass content or sourcePath, not both.',
+		),
 	comment: z.string().optional().describe('Edit summary, appended to the generated one.'),
 } as const;
 
-const CONTROL_FIELDS = ['comment'] as const;
+const CONTROL_FIELDS = ['comment', 'sourcePath'] as const;
 
 export const createGeogebra: Tool<typeof inputSchema> = {
 	name: 'geogebra-create',
@@ -43,6 +59,13 @@ export const createGeogebra: Tool<typeof inputSchema> = {
 		}
 		const { entry } = resolvedContract;
 		const record = args as unknown as Record<string, unknown>;
+		const supplied = resolveContentField(record.content, args.sourcePath);
+		if (!supplied.ok) {
+			return ctx.format.invalidInput(supplied.message);
+		}
+		if (supplied.content !== undefined) {
+			record.content = supplied.content.text;
+		}
 		const missing = validateCreateFields(entry, 'animation', 'animation', record);
 		if (missing !== undefined) {
 			return ctx.format.invalidInput(missing);
@@ -82,6 +105,9 @@ export const createGeogebra: Tool<typeof inputSchema> = {
 			entityId: content.entityId ?? null,
 			pageRevisionId: content.pageRevisionId,
 			missingAuthorship: truthy(content.missingAuthorship),
+			...(supplied.content !== undefined
+				? { contentBytes: supplied.content.bytes, contentSha256: supplied.content.sha256 }
+				: {}),
 			created: truthy(content.created),
 		});
 	},

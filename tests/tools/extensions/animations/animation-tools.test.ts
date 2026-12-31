@@ -1,4 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { hashText } from '../../../../src/services/contentSource.ts';
 import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { fakeContext } from '../../../helpers/fakeContext.ts';
 import { toolArgs } from '../../../helpers/toolArgs.ts';
@@ -135,5 +139,47 @@ describe('update-animation', () => {
 		await updateAnimation.handle(toolArgs(updateAnimation, { page: 'X', author: 'Ada' }), ctx);
 
 		expect(submit.mock.calls[0][1].content).toBeUndefined();
+	});
+
+	describe('sourcePath', () => {
+		afterEach(() => {
+			vi.unstubAllEnvs();
+		});
+
+		it('reads the animation document from a file and echoes its hash', async () => {
+			const root = fs.mkdtempSync(path.join(os.tmpdir(), 'animation-source-'));
+			const file = path.join(root, 'index.html');
+			fs.writeFileSync(file, '<!DOCTYPE html><html><body></body></html>');
+			vi.stubEnv('MCP_CONTENT_ROOTS', root);
+			const { ctx, submit } = contextWith();
+
+			const result = await createAnimation.handle(
+				toolArgs(createAnimation, { page: 'PolymerBasics/Newman', sourcePath: file }),
+				ctx,
+			);
+
+			expect(submit.mock.calls[0][1].content).toBe('<!DOCTYPE html><html><body></body></html>');
+			expect(submit.mock.calls[0][1].sourcePath).toBeUndefined();
+			expect(assertStructuredData(result).contentSha256).toBe(
+				hashText('<!DOCTYPE html><html><body></body></html>').sha256,
+			);
+			fs.rmSync(root, { recursive: true, force: true });
+		});
+
+		it('refuses content and sourcePath together', async () => {
+			const { ctx, submit } = contextWith();
+
+			const result = await createAnimation.handle(
+				toolArgs(createAnimation, {
+					page: 'X',
+					content: '<html></html>',
+					sourcePath: '/veramiko/x.html',
+				}),
+				ctx,
+			);
+
+			expect(result.isError).toBe(true);
+			expect(submit).not.toHaveBeenCalled();
+		});
 	});
 });

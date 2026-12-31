@@ -3,6 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
 import { argString } from '../../../wikis/extensions/libresciencetools/fieldValues.ts';
+import { resolveContentField } from '../../../services/contentSource.ts';
 import {
 	buildAddToolJsonSchema,
 	ensureContract,
@@ -15,10 +16,25 @@ import {
 // action=libresciencetools-contract), so a field added on the wiki appears without an
 // MCP release. Only the static control arguments live in the zod core shape.
 const inputSchema = {
+	page: z
+		.string()
+		.describe('The Animation: page name (the namespace is implied), e.g. "PolymerBasics/Newman".'),
+	content: z
+		.string()
+		.optional()
+		.describe(
+			'The animation document: a complete HTML document, or an SVG document (wrapped into the minimal HTML shell by the wiki). Pass content or sourcePath, not both.',
+		),
+	sourcePath: z
+		.string()
+		.optional()
+		.describe(
+			'Absolute path of a local file whose text becomes content, read from inside an allowed content root (MCP_CONTENT_ROOTS, default /veramiko). The response echoes contentSha256 and contentBytes of the text written. Pass content or sourcePath, not both.',
+		),
 	comment: z.string().optional().describe('Edit summary, appended to the generated one.'),
 } as const;
 
-const CONTROL_FIELDS = ['comment'] as const;
+const CONTROL_FIELDS = ['comment', 'sourcePath'] as const;
 
 export const createAnimation: Tool<typeof inputSchema> = {
 	name: 'animation-create',
@@ -44,6 +60,13 @@ export const createAnimation: Tool<typeof inputSchema> = {
 		}
 		const { entry } = resolvedContract;
 		const record = args as unknown as Record<string, unknown>;
+		const supplied = resolveContentField(record.content, args.sourcePath);
+		if (!supplied.ok) {
+			return ctx.format.invalidInput(supplied.message);
+		}
+		if (supplied.content !== undefined) {
+			record.content = supplied.content.text;
+		}
 		const missing = validateCreateFields(entry, 'animation', 'animation', record);
 		if (missing !== undefined) {
 			return ctx.format.invalidInput(missing);
@@ -82,6 +105,9 @@ export const createAnimation: Tool<typeof inputSchema> = {
 			entityId: content.entityId ?? null,
 			pageRevisionId: content.pageRevisionId,
 			missingAuthorship: truthy(content.missingAuthorship),
+			...(supplied.content !== undefined
+				? { contentBytes: supplied.content.bytes, contentSha256: supplied.content.sha256 }
+				: {}),
 			created: truthy(content.created),
 		});
 	},

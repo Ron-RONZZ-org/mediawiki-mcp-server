@@ -18,6 +18,7 @@ import {
 	type SectionEntry,
 } from '../services/sectionService.ts';
 import { omittedContentTruncation, sectionContentTruncation } from '../services/sectionMarker.ts';
+import { hashText } from '../services/contentSource.ts';
 
 const inputSchema = {
 	title: z.string().describe('Wiki page title'),
@@ -66,6 +67,8 @@ interface PagePayload {
 	url?: string;
 	sections?: string[];
 	source?: string;
+	contentSha256?: string;
+	contentBytes?: number;
 	html?: string;
 	truncation?: TruncationInfo;
 }
@@ -234,8 +237,11 @@ async function sourcePayload(
 		return {};
 	}
 	const source = truncateByBytes(content, maxBytes);
+	const digest = hashText(source.text);
 	return {
 		source: source.text,
+		contentSha256: digest.sha256,
+		contentBytes: digest.bytes,
 		...(await truncationPayload(source, 'wikitext', section, listSections)),
 	};
 }

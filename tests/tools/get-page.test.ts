@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { hashText } from '../../src/services/contentSource.ts';
 import { createMockMwn } from '../helpers/mock-mwn.ts';
 import { fakeContext, probeReporting, contextOn } from '../helpers/fakeContext.ts';
 import { wikiAnswering } from '../helpers/wikiAnswering.ts';
@@ -781,5 +782,32 @@ describe('get-page outline-first', () => {
 			ctx,
 		);
 		expect(pageReads(mock)).toContainEqual(expect.objectContaining({ rvsection: 1 }));
+	});
+
+	it('echoes contentSha256 and contentBytes of the returned wikitext', async () => {
+		const mock = wikiHolding({
+			page: {
+				pageid: 1,
+				title: 'Test Page',
+				revisions: [
+					{
+						revid: 42,
+						timestamp: '2026-01-01T00:00:00Z',
+						contentmodel: 'wikitext',
+						content: 'Hello world',
+					},
+				],
+			},
+		});
+		const ctx = fakeContext({ mwn: async () => mock as never });
+
+		const result = await getPage.handle(
+			{ title: 'Test Page', content: ContentFormat.source, metadata: false, full: true },
+			ctx,
+		);
+
+		const payload = result.structuredContent as { contentSha256?: string; contentBytes?: number };
+		expect(payload.contentSha256).toBe(hashText('Hello world').sha256);
+		expect(payload.contentBytes).toBe(11);
 	});
 });
