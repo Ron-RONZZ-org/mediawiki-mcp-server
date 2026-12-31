@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- `sourcePath` on `create-page`, `update-page`, `animation-create`, `animation-update`, `geogebra-create` and `geogebra-update`: the server reads a local file from an allow-root (`MCP_CONTENT_ROOTS`, default `/veramiko`) instead of the caller sending its text, and the write echoes `contentSha256` and `contentBytes` of the text written. `get-page`'s wikitext payload also reports `contentSha256` and `contentBytes`.
+- `entity-describe-type` now covers the contract-driven `animation` (HTML animations and GeoGebra) and `lego` flows: field table, required-on-create fields, clearable fields and an example.
+- The startup field-contract prime retries in the background (10 s, 30 s, 2 min, 5 min) after a failed fetch, so `tools/list` is rebuilt from a warm cache instead of staying without the contract-driven fields.
+- `page`, `content` and `sourcePath` are always advertised by the animation and GeoGebra tool schemas, even when the field-contract cache was cold at server start.
+
 - `llm-context-get` (in the new `llm-context` pack): the self-service LLM context of a wiki page or Source item through the wiki's `action=llmcontext` — the same expanded wikitext / Source canonical text the "Copy LLM context" links serve, under the session account's read rights (no copied link or access token), with optional page/section ranges, page section and Source media manifest.
 
 ### Breaking changes

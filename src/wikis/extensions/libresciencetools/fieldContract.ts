@@ -432,6 +432,7 @@ export async function primeFieldContracts(ctx: SharedContext): Promise<void> {
 	ensureDiskLoaded();
 	const keys = Object.keys(ctx.wikis.getAll());
 	const timeoutMs = 5000;
+	const failed: string[] = [];
 	await Promise.all(
 		keys.map(async (wikiKey) => {
 			let timer: NodeJS.Timeout | undefined;
@@ -443,6 +444,7 @@ export async function primeFieldContracts(ctx: SharedContext): Promise<void> {
 				});
 				await Promise.race([fetchAndInstall(mwn, wikiKey), timeout]);
 			} catch (error) {
+				failed.push(wikiKey);
 				const existing = contracts.get(wikiKey);
 				if (existing !== undefined) {
 					existing.status = 'stale';
@@ -460,6 +462,52 @@ export async function primeFieldContracts(ctx: SharedContext): Promise<void> {
 			}
 		}),
 	);
+	// A wiki that did not answer at startup (restarting, rate-limited, a
+	// transient 403) left tools/list without the contract-driven fields; retry
+	// in the background so the next tools/list is built from a warm cache.
+	if (failed.length > 0) {
+		scheduleContractRetry(ctx, failed);
+	}
+}
+
+/** Delays between background contract-prime retries after a failed startup prime. */
+export const PRIME_RETRY_DELAYS_MS: readonly number[] = [10_000, 30_000, 120_000, 300_000];
+
+function scheduleContractRetry(ctx: SharedContext, wikiKeys: readonly string[]): void {
+	const attempt = async (remaining: readonly string[], round: number): Promise<void> => {
+		const still: string[] = [];
+		await Promise.all(
+			remaining.map(async (wikiKey) => {
+				try {
+					const mwn = await ctx.mwnFor(wikiKey);
+					await fetchAndInstall(mwn, wikiKey);
+					logger.info('Field contract warmed on retry', { wiki: wikiKey, round });
+				} catch (error) {
+					still.push(wikiKey);
+					logger.warning('Field contract retry failed', {
+						wiki: wikiKey,
+						round,
+						error: errorMessage(error),
+					});
+				}
+			}),
+		);
+		const nextDelay = PRIME_RETRY_DELAYS_MS[round + 1];
+		if (still.length > 0 && nextDelay !== undefined) {
+			const timer = setTimeout(() => {
+				void attempt(still, round + 1);
+			}, nextDelay);
+			timer.unref?.();
+		}
+	};
+	const firstDelay = PRIME_RETRY_DELAYS_MS[0];
+	if (firstDelay === undefined) {
+		return;
+	}
+	const timer = setTimeout(() => {
+		void attempt(wikiKeys, 0);
+	}, firstDelay);
+	timer.unref?.();
 }
 
 /** Test seam: installs a contract fixture into the in-memory cache. */

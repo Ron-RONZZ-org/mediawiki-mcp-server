@@ -1,4 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { hashText } from '../../src/services/contentSource.ts';
 import { createPage } from '../../src/tools/create-page.ts';
 import { dispatch } from '../../src/runtime/dispatcher.ts';
 import { assertStructuredError, assertStructuredSuccess } from '../helpers/structuredResult.ts';
@@ -210,6 +214,63 @@ describe('create-page', () => {
 				const payload = result.structuredContent as Record<string, unknown>;
 				expect(payload).not.toHaveProperty('wikibaseItem');
 			});
+		});
+	});
+
+	describe('sourcePath', () => {
+		afterEach(() => {
+			vi.unstubAllEnvs();
+		});
+
+		it('reads the page text from a local file and echoes its hash', async () => {
+			const root = fs.mkdtempSync(path.join(os.tmpdir(), 'create-page-'));
+			const file = path.join(root, 'page.html');
+			fs.writeFileSync(file, '<!DOCTYPE html>\n');
+			vi.stubEnv('MCP_CONTENT_ROOTS', root);
+			const wiki = fakeWiki();
+
+			const result = await createPage.handle(
+				{ sourcePath: file, title: 'New Page' },
+				contextWritingTo(wiki),
+			);
+
+			expect(wiki.sentWrite().get('text')).toBe('<!DOCTYPE html>\n');
+			const data = assertStructuredSuccess(result);
+			expect(data).toContain(hashText('<!DOCTYPE html>\n').sha256);
+			fs.rmSync(root, { recursive: true, force: true });
+		});
+
+		it('refuses source and sourcePath together', async () => {
+			const wiki = fakeWiki();
+
+			const result = await createPage.handle(
+				{ source: 'Hello', sourcePath: '/veramiko/x.html', title: 'New Page' },
+				contextWritingTo(wiki),
+			);
+
+			expect(result.isError).toBe(true);
+			expect(wiki.writes).toHaveLength(0);
+		});
+
+		it('refuses a call with neither source nor sourcePath', async () => {
+			const wiki = fakeWiki();
+
+			const result = await createPage.handle({ title: 'New Page' }, contextWritingTo(wiki));
+
+			expect(result.isError).toBe(true);
+			expect(wiki.writes).toHaveLength(0);
+		});
+
+		it('refuses a path outside the allowed roots', async () => {
+			const wiki = fakeWiki();
+
+			const result = await createPage.handle(
+				{ sourcePath: '/etc/hostname', title: 'New Page' },
+				contextWritingTo(wiki),
+			);
+
+			expect(result.isError).toBe(true);
+			expect(wiki.writes).toHaveLength(0);
 		});
 	});
 });

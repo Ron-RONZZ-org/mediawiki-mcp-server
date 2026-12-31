@@ -3,6 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
 import { argString } from '../../../wikis/extensions/libresciencetools/fieldValues.ts';
+import { resolveContentField } from '../../../services/contentSource.ts';
 import {
 	buildAddToolJsonSchema,
 	ensureContract,
@@ -12,6 +13,21 @@ import {
 import { truthy } from './create-animation.ts';
 
 const inputSchema = {
+	page: z
+		.string()
+		.describe('The Animation: page name (the namespace is implied), e.g. "PolymerBasics/Newman".'),
+	content: z
+		.string()
+		.optional()
+		.describe(
+			'New animation document (a complete HTML document or an SVG document). Omit it to edit only the facts. Pass content or sourcePath, not both.',
+		),
+	sourcePath: z
+		.string()
+		.optional()
+		.describe(
+			'Absolute path of a local file whose text becomes content, read from inside an allowed content root (MCP_CONTENT_ROOTS, default /veramiko). The response echoes contentSha256 and contentBytes of the text written. Pass content or sourcePath, not both.',
+		),
 	clear: z
 		.array(z.string())
 		.optional()
@@ -19,7 +35,7 @@ const inputSchema = {
 	comment: z.string().optional().describe('Edit summary, appended to the generated one.'),
 } as const;
 
-const CONTROL_FIELDS = ['clear', 'comment'] as const;
+const CONTROL_FIELDS = ['clear', 'comment', 'sourcePath'] as const;
 
 export const updateAnimation: Tool<typeof inputSchema> = {
 	name: 'animation-update',
@@ -49,6 +65,13 @@ export const updateAnimation: Tool<typeof inputSchema> = {
 			return ctx.format.invalidInput(clearProblem);
 		}
 		const record = args as unknown as Record<string, unknown>;
+		const supplied = resolveContentField(record.content, args.sourcePath);
+		if (!supplied.ok) {
+			return ctx.format.invalidInput(supplied.message);
+		}
+		if (supplied.content !== undefined) {
+			record.content = supplied.content.text;
+		}
 		const prepared = await prepareContractFields(ctx, entry, 'animation', record, {
 			controlFields: CONTROL_FIELDS,
 		});
@@ -87,6 +110,9 @@ export const updateAnimation: Tool<typeof inputSchema> = {
 			entityId: content.entityId ?? null,
 			pageRevisionId: content.pageRevisionId,
 			missingAuthorship: truthy(content.missingAuthorship),
+			...(supplied.content !== undefined
+				? { contentBytes: supplied.content.bytes, contentSha256: supplied.content.sha256 }
+				: {}),
 			updated: truthy(content.updated),
 		});
 	},

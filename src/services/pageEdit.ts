@@ -25,7 +25,16 @@ export async function submitPageEdit(
 	mwn: Mwn,
 	failureVerb: string,
 	params: Record<string, unknown>,
-	{ title, bot }: { readonly title: string; readonly bot?: boolean },
+	{
+		title,
+		bot,
+		content,
+	}: {
+		readonly title: string;
+		readonly bot?: boolean;
+		/** Byte length and SHA-256 of the text written, echoed back for verification. */
+		readonly content?: { readonly bytes: number; readonly sha256: string };
+	},
 ): Promise<CallToolResult> {
 	const response =
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- mwn API response shape; trusted at this boundary
@@ -51,5 +60,8 @@ export async function submitPageEdit(
 		...(bot === true ? { botMarked: await ctx.edit.botRight(mwn) } : {}),
 		url: await buildPageUrl(ctx, resolvedTitle),
 		...(wikibaseItem !== undefined ? { wikibaseItem } : {}),
+		...(content !== undefined
+			? { contentBytes: content.bytes, contentSha256: content.sha256 }
+			: {}),
 	});
 }

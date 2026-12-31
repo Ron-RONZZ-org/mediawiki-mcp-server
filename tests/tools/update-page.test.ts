@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { hashText } from '../../src/services/contentSource.ts';
 import { createMockMwn } from '../helpers/mock-mwn.ts';
 import { fakeContext, contextOn } from '../helpers/fakeContext.ts';
 import { wikiAnswering } from '../helpers/wikiAnswering.ts';
@@ -1666,5 +1670,72 @@ describe('update-page unread content guard', () => {
 		const envelope = assertStructuredError(result, 'invalid_input');
 		expect(envelope.message).toContain('removeUnreadContent');
 		expect(edits()).toHaveLength(0);
+	});
+
+	describe('sourcePath', () => {
+		afterEach(() => {
+			vi.unstubAllEnvs();
+		});
+
+		it('reads the content from a local file and echoes its hash', async () => {
+			const root = fs.mkdtempSync(path.join(os.tmpdir(), 'update-page-'));
+			const file = path.join(root, 'page.txt');
+			fs.writeFileSync(file, 'Fresh text');
+			vi.stubEnv('MCP_CONTENT_ROOTS', root);
+			const { ctx, edits } = fakeEdit();
+
+			const result = await callTool(ctx, 'update-page', {
+				title: 'My Page',
+				sourcePath: file,
+			});
+
+			expect(edits()[0].text).toBe('Fresh text');
+			expect(edits()[0].sourcePath).toBeUndefined();
+			expect(assertStructuredSuccess(result)).toContain(hashText('Fresh text').sha256);
+			fs.rmSync(root, { recursive: true, force: true });
+		});
+
+		it('refuses source and sourcePath together', async () => {
+			const { ctx, edits } = fakeEdit();
+
+			const result = await callTool(ctx, 'update-page', {
+				title: 'My Page',
+				source: 'x',
+				sourcePath: '/veramiko/x.txt',
+			});
+
+			const envelope = assertStructuredError(result, 'invalid_input');
+			expect(envelope.message).toContain('not both');
+			expect(edits()).toHaveLength(0);
+		});
+
+		it("refuses sourcePath with operation 'find-replace'", async () => {
+			const { ctx, edits } = fakeEdit();
+
+			const result = await callTool(ctx, 'update-page', {
+				title: 'My Page',
+				operation: 'find-replace',
+				find: 'a',
+				replaceWith: 'b',
+				sourcePath: '/veramiko/x.txt',
+			});
+
+			const envelope = assertStructuredError(result, 'invalid_input');
+			expect(envelope.message).toContain('find-replace');
+			expect(edits()).toHaveLength(0);
+		});
+
+		it('refuses an operation without source or sourcePath', async () => {
+			const { ctx, edits } = fakeEdit();
+
+			const result = await callTool(ctx, 'update-page', {
+				title: 'My Page',
+				operation: 'append',
+			});
+
+			const envelope = assertStructuredError(result, 'invalid_input');
+			expect(envelope.message).toContain('sourcePath');
+			expect(edits()).toHaveLength(0);
+		});
 	});
 });

@@ -159,6 +159,21 @@ Entries from both sources are merged. Each entry is canonicalised with `fs.realp
 
 At upload time, the supplied `filepath` must be absolute, must exist, and its symlink-resolved form must sit inside one of the configured directories. Symlinks are followed *before* the allowlist check, so a symlink pointing outside the allowlist is rejected. `..` traversal is also rejected. The resolved (canonical) path — not the caller-supplied one — is what gets uploaded.
 
+## Content roots (sourcePath)
+
+`create-page`, `update-page`, `animation-create`, `animation-update`, `geogebra-create` and
+`geogebra-update` accept `sourcePath` as an alternative to sending the text inline (`source`, or
+`content` for the contract-driven tools): the server reads the local file itself and echoes
+`contentSha256` and `contentBytes` of the text written, so a caller can verify the transfer
+without re-sending the body. Passing both the inline text and `sourcePath` is refused.
+
+The allowlist is the **`MCP_CONTENT_ROOTS`** env var — colon-separated absolute paths, default
+`/veramiko` (the shared preview mount). A `sourcePath` must be absolute, resolve (after symlinks)
+inside one of those roots, be a regular UTF-8 file of at most 2 MiB. Outside every root is refused
+with an `invalid_input` naming the roots; widen them to permit another directory. The allowlist is
+fixed for the lifetime of the process and does not affect reads (only these write-side text
+arguments).
+
 ## Media directories
 
 `fetch-media` downloads an image from a caller-supplied URL into the server's filesystem, so the drawing pipeline can embed it. Downloads are **disabled by default**: the operator must name at least one writable directory.
