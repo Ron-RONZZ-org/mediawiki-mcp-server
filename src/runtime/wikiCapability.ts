@@ -17,13 +17,19 @@ export const WRITE_TOOL_NAMES: readonly string[] = standardTools
  * Whether a tool changes a wiki, read from its own annotations so that a new
  * one is gated without being listed anywhere. A tool that is not wiki-scoped is
  * left out: the gate acts on the wiki a call resolves to, and only a
- * wiki-scoped tool resolves one.
+ * wiki-scoped tool resolves one. A wiki-scoped tool whose only side effect is
+ * local (export-page-to-file writes files, never the wiki) declares
+ * `writesWiki: false` and is left out as well.
  */
 export function isWriteTool(tool: {
 	readonly annotations: { readonly readOnlyHint: boolean };
 	readonly wikiScoped?: boolean;
+	readonly writesWiki?: boolean;
 }): boolean {
-	return !tool.annotations.readOnlyHint && isWikiScoped(tool);
+	if (!isWikiScoped(tool)) {
+		return false;
+	}
+	return tool.writesWiki ?? !tool.annotations.readOnlyHint;
 }
 
 const WRITE_TOOL_SET: ReadonlySet<string> = new Set(WRITE_TOOL_NAMES);

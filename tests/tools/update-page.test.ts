@@ -923,7 +923,7 @@ describe('update-page find-replace', () => {
 
 		const envelope = assertStructuredError(result, 'invalid_input');
 		expect(envelope.message).toContain('did not appear');
-		expect(envelope.message).toContain('get-page');
+		expect(envelope.message).toContain('get-page-content');
 		expect(edits()).toHaveLength(0);
 	});
 
@@ -1274,7 +1274,7 @@ describe('update-page section base revision', () => {
 
 		const envelope = assertStructuredError(result, 'invalid_input');
 		expect(envelope.message).toContain('latestId');
-		expect(envelope.message).toContain('get-page');
+		expect(envelope.message).toContain('get-page-content');
 		expect(edits()).toHaveLength(0);
 	});
 

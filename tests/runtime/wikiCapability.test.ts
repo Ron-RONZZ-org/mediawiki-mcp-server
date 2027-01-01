@@ -219,6 +219,7 @@ describe('WRITE_TOOL_NAMES', () => {
 	// Exact, so a tool whose annotation puts it on the wrong side fails here,
 	// and adding a write tool means saying so.
 	it('holds exactly the tools that write to a wiki', () => {
+		expect(WRITE_TOOL_NAMES).not.toContain('export-page-to-file');
 		expect([...WRITE_TOOL_NAMES].sort()).toEqual(
 			[
 				'animation-create',
@@ -269,5 +270,15 @@ describe('isWriteTool', () => {
 	// Such a tool, like oauth-logout, names no wiki for the gate to act on.
 	it('does not count a tool that is not wiki-scoped', () => {
 		expect(isWriteTool({ annotations: { readOnlyHint: false }, wikiScoped: false })).toBe(false);
+	});
+
+	// export-page-to-file writes local files only; readOnlyHint: false is honest
+	// for clients, but a read-only wiki must still serve it.
+	it('does not count a wiki tool that declares writesWiki: false', () => {
+		expect(isWriteTool({ annotations: { readOnlyHint: false }, writesWiki: false })).toBe(false);
+	});
+
+	it('counts a tool that declares writesWiki: true regardless of readOnlyHint', () => {
+		expect(isWriteTool({ annotations: { readOnlyHint: true }, writesWiki: true })).toBe(true);
 	});
 });

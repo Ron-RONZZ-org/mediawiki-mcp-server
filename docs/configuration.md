@@ -29,6 +29,7 @@ Covers configuration topics beyond the basic `config.json` shape documented in [
 | `password` | No | Bot password (fallback when OAuth2 is not available) |
 | `private` | No | Whether the wiki requires authentication to read (default: `false`) |
 | `readOnly` | No | When `true`, the 🔐 write tools are refused on this wiki, and hidden from `tools/list` when every configured wiki sets it. Pairs with `allowWikiManagement: false` for a [hosted read-only endpoint](deployment.md). Default: `false` |
+| `siteLabel` | No | Short site label used in `export-page-to-file` file names (`<title>-<revision>-<siteLabel>-OUTLINE.wiki`, e.g. `LibreScience.org`). Defaults to the wiki's key in `wikis`. |
 | `tags` | No | Change tag(s) to apply to every write (string or array). The tag must exist and be active at `Special:Tags` — see [change tags](#change-tags-tags) for details. |
 | `attributeEdits` | No | Whether writes carry the `(via <tool> on MediaWiki MCP Server)` suffix in their edit summary. Default: `true`. See [edit attribution](#edit-attribution-attributeedits). |
 
@@ -159,7 +160,7 @@ Entries from both sources are merged. Each entry is canonicalised with `fs.realp
 
 At upload time, the supplied `filepath` must be absolute, must exist, and its symlink-resolved form must sit inside one of the configured directories. Symlinks are followed *before* the allowlist check, so a symlink pointing outside the allowlist is rejected. `..` traversal is also rejected. The resolved (canonical) path — not the caller-supplied one — is what gets uploaded.
 
-## Content roots (sourcePath)
+## Content roots (sourcePath and export-page-to-file)
 
 `create-page`, `update-page`, `animation-create`, `animation-update`, `geogebra-create` and
 `geogebra-update` accept `sourcePath` as an alternative to sending the text inline (`source`, or
@@ -167,12 +168,17 @@ At upload time, the supplied `filepath` must be absolute, must exist, and its sy
 `contentSha256` and `contentBytes` of the text written, so a caller can verify the transfer
 without re-sending the body. Passing both the inline text and `sourcePath` is refused.
 
+`export-page-to-file` writes into the same roots: its `outputDir` must be an absolute directory
+inside one of them (created if missing, symlink-resolved before the check), and it writes only
+files whose name it derives from the page title, revision and site label — an existing file is
+accepted only when it already holds the identical bytes. Each exported file is capped at the same
+2 MiB, so any exported file can be passed straight back as a `sourcePath`.
+
 The allowlist is the **`MCP_CONTENT_ROOTS`** env var — colon-separated absolute paths, default
 `/veramiko` (the shared preview mount). A `sourcePath` must be absolute, resolve (after symlinks)
 inside one of those roots, be a regular UTF-8 file of at most 2 MiB. Outside every root is refused
 with an `invalid_input` naming the roots; widen them to permit another directory. The allowlist is
-fixed for the lifetime of the process and does not affect reads (only these write-side text
-arguments).
+fixed for the lifetime of the process.
 
 ## Media directories
 

@@ -9,13 +9,13 @@
 // The script creates a bot password for the stack's admin (MW_ADMIN_NAME),
 // writes a throwaway config.json, starts dist/index.js over stdio, and
 // drives real tools/call round-trips through the MCP client SDK:
-// whoami, create-page/get-page, and the Wikibase pack (edit-entity,
+// whoami, create-page/get-page-content, export-page-to-file, and the Wikibase pack (edit-entity,
 // get-entity, search-entities, add-statement, setsitelink). It exits non-zero
 // on any failed assertion. The stack is left running for the caller to tear
 // down (`docker compose ... down -v`).
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -223,6 +223,8 @@ async function main() {
 
 	const configDir = mkdtempSync(join(tmpdir(), 'mcp-e2e-'));
 	const configPath = join(configDir, 'config.json');
+	const exportRoot = join(configDir, 'exports');
+	mkdirSync(exportRoot, { recursive: true });
 	writeFileSync(
 		configPath,
 		JSON.stringify(
@@ -260,13 +262,15 @@ async function main() {
 			CONFIG: configPath,
 			// The wiki sits on loopback; the outbound SSRF guard would refuse it.
 			MCP_TRUSTED_HOSTS: '127.0.0.1',
+			// export-page-to-file writes into this run's throwaway directory.
+			MCP_CONTENT_ROOTS: exportRoot,
 		},
 		stderr: process.stderr,
 	});
 	await client.connect(transport);
 
 	try {
-		await runChecks(client, botCredentials.username);
+		await runChecks(client, botCredentials.username, exportRoot);
 	} catch (error) {
 		console.error(`\nE2E aborted: ${error.message}`);
 		process.exitCode = 1;
@@ -276,12 +280,15 @@ async function main() {
 	}
 }
 
-async function runChecks(client, botUsername) {
+async function runChecks(client, botUsername, exportRoot) {
 	console.log('\n== tools/list ==');
 	const tools = await client.listTools();
 	const names = tools.tools.map((tool) => tool.name).sort();
 	const expected = [
 		'whoami',
+		'get-page-content',
+		'export-page-to-file',
+		// Permanent compatibility alias for get-page-content.
 		'get-page',
 		'create-page',
 		'search-page',
@@ -311,7 +318,7 @@ async function runChecks(client, botUsername) {
 	assert(!isErrorResult(who), 'whoami succeeds', whoText);
 	assert(whoText.includes(botUsername.split('@')[0]), 'whoami reports the bot account', whoText);
 
-	console.log('\n== page round-trip (create-page → get-page) ==');
+	console.log('\n== page round-trip (create-page → get-page-content) ==');
 	const pageTitle = `MCP E2E page ${stamp}`;
 	const pageBody = `Hello from the MCP CI e2e run ${stamp}.`;
 	const created = await client.callTool({
@@ -323,12 +330,46 @@ async function runChecks(client, botUsername) {
 	assert(createdText.includes(pageTitle), 'create-page names the page', createdText);
 
 	const fetched = await client.callTool({
-		name: 'get-page',
+		name: 'get-page-content',
 		arguments: { title: pageTitle },
 	});
 	const fetchedText = toolText(fetched);
-	assert(!isErrorResult(fetched), 'get-page succeeds', fetchedText);
-	assert(fetchedText.includes(pageBody), 'get-page returns the written content', fetchedText);
+	assert(!isErrorResult(fetched), 'get-page-content succeeds', fetchedText);
+	assert(
+		fetchedText.includes(pageBody),
+		'get-page-content returns the written content',
+		fetchedText,
+	);
+
+	console.log('\n== export-page-to-file ==');
+	const exported = await client.callTool({
+		name: 'export-page-to-file',
+		arguments: { title: pageTitle, content: 'both', outputDir: exportRoot },
+	});
+	const exportedText = toolText(exported);
+	assert(!isErrorResult(exported), 'export-page-to-file succeeds', exportedText);
+	const exportFiles = (exported.structuredContent ?? {}).files ?? {};
+	const outlineFile = exportFiles.outline?.path;
+	const sourceFile = exportFiles.source?.path;
+	const htmlFile = exportFiles.html?.path;
+	assert(
+		typeof outlineFile === 'string' && existsSync(outlineFile),
+		'export writes the outline file',
+		exportedText,
+	);
+	assert(
+		typeof sourceFile === 'string' &&
+			existsSync(sourceFile) &&
+			readFileSync(sourceFile, 'utf8') === pageBody,
+		'export writes the source file with the page wikitext',
+		exportedText,
+	);
+	assert(
+		typeof htmlFile === 'string' && existsSync(htmlFile),
+		'export writes the rendered HTML file',
+		exportedText,
+	);
+	assert(!exportedText.includes(pageBody), 'export response carries no page body', exportedText);
 
 	console.log('\n== Wikibase: create item (wbeditentity) ==');
 	const itemLabel = `MCP E2E item ${stamp}`;

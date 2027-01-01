@@ -1,7 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { errorMessage } from '../errors/errorMessage.ts';
+import { isErrnoException } from '../errors/isErrnoException.ts';
 
 /** Largest file a sourcePath argument accepts, in bytes (2 MiB). */
 export const CONTENT_PATH_MAX_BYTES = 2 * 1024 * 1024;
@@ -37,6 +38,27 @@ function canonicalRoot(root: string): string {
 	}
 }
 
+/** Whether `realPath` (already symlink-resolved) lies inside one of the allow-roots. */
+function insideRoots(realPath: string, roots: readonly string[]): boolean {
+	const allowed = roots.map(canonicalRoot);
+	return allowed.some((root) => realPath === root || realPath.startsWith(root + path.sep));
+}
+
+/** The nearest ancestor of `target` that exists (or `target` itself). */
+function nearestExistingAncestor(target: string): string {
+	let current = target;
+	for (;;) {
+		if (fs.existsSync(current)) {
+			return current;
+		}
+		const parent = path.dirname(current);
+		if (parent === current) {
+			return current;
+		}
+		current = parent;
+	}
+}
+
 /** Byte length and SHA-256 of a UTF-8 string. */
 export function hashText(text: string): { bytes: number; sha256: string } {
 	const buffer = Buffer.from(text, 'utf8');
@@ -68,9 +90,7 @@ export function readContentPath(
 			message: `sourcePath "${sourcePath}" does not exist (${errorMessage(error)}).`,
 		};
 	}
-	const allowed = roots.map(canonicalRoot);
-	const inside = allowed.some((root) => real === root || real.startsWith(root + path.sep));
-	if (!inside) {
+	if (!insideRoots(real, roots)) {
 		return {
 			ok: false,
 			message:
@@ -124,6 +144,210 @@ export function readContentPath(
 			bytes: buffer.length,
 			sha256: createHash('sha256').update(buffer).digest('hex'),
 		},
+	};
+}
+
+/** A file written by `writeContentPath`, with the digest of what it holds. */
+export interface ContentFile {
+	readonly path: string;
+	readonly bytes: number;
+	readonly sha256: string;
+}
+
+/** Why writing exported content failed; the tool maps it to an error category. */
+export type ContentFileFailureReason = 'path' | 'size' | 'exists' | 'io';
+
+export type ContentFileResult =
+	| { ok: true; file: ContentFile }
+	| { ok: false; message: string; reason: ContentFileFailureReason };
+
+export type ContentDirResult =
+	| { ok: true; dir: string }
+	| { ok: false; message: string; reason: 'path' | 'io' };
+
+/**
+ * Resolves a directory to write exported content into. The path must be
+ * absolute and, after resolving symlinks, inside one of the allow-roots; the
+ * directory itself need not exist yet. Returns its canonical path.
+ */
+export function resolveContentOutputDir(
+	outputDir: string,
+	roots: readonly string[] = contentRoots(),
+): ContentDirResult {
+	if (!path.isAbsolute(outputDir)) {
+		return {
+			ok: false,
+			reason: 'path',
+			message: `outputDir "${outputDir}" must be an absolute path.`,
+		};
+	}
+	const resolved = path.resolve(outputDir);
+	const ancestor = nearestExistingAncestor(resolved);
+	let realAncestor: string;
+	try {
+		realAncestor = fs.realpathSync(ancestor);
+	} catch (error) {
+		return {
+			ok: false,
+			reason: 'io',
+			message: `outputDir "${outputDir}" cannot be resolved (${errorMessage(error)}).`,
+		};
+	}
+	const remainder = path.relative(ancestor, resolved);
+	const dir = remainder === '' ? realAncestor : path.resolve(realAncestor, remainder);
+	if (!insideRoots(dir, roots)) {
+		return {
+			ok: false,
+			reason: 'path',
+			message:
+				`outputDir "${outputDir}" resolves outside the allowed content roots (${roots.join(', ')}); ` +
+				'set MCP_CONTENT_ROOTS to widen them.',
+		};
+	}
+	let existing: fs.Stats | undefined;
+	try {
+		existing = fs.statSync(dir);
+	} catch {
+		existing = undefined;
+	}
+	if (existing !== undefined && !existing.isDirectory()) {
+		return {
+			ok: false,
+			reason: 'path',
+			message: `outputDir "${outputDir}" exists and is not a directory.`,
+		};
+	}
+	return { ok: true, dir };
+}
+
+/**
+ * Writes `text` to `targetPath` inside an allow-root, creating missing parent
+ * directories. The write is atomic (temp file + hard link) and never clobbers:
+ * a target that already holds the same bytes succeeds, a target holding
+ * different bytes is refused. The file is capped at CONTENT_PATH_MAX_BYTES, the
+ * same limit `readContentPath` accepts, so anything written here can be read
+ * back as a `sourcePath`.
+ */
+export function writeContentPath(
+	targetPath: string,
+	text: string,
+	roots: readonly string[] = contentRoots(),
+): ContentFileResult {
+	if (!path.isAbsolute(targetPath)) {
+		return {
+			ok: false,
+			reason: 'path',
+			message: `output path "${targetPath}" must be an absolute path.`,
+		};
+	}
+	const target = path.resolve(targetPath);
+	const name = path.basename(target);
+	if (name === '' || name === '.' || name === '..') {
+		return { ok: false, reason: 'path', message: `output path "${targetPath}" names no file.` };
+	}
+	const digest = hashText(text);
+	if (digest.bytes > CONTENT_PATH_MAX_BYTES) {
+		return {
+			ok: false,
+			reason: 'size',
+			message: `output file "${targetPath}" would be ${digest.bytes} bytes; the limit is ${CONTENT_PATH_MAX_BYTES}.`,
+		};
+	}
+	const dirResult = resolveContentOutputDir(path.dirname(target), roots);
+	if (!dirResult.ok) {
+		return dirResult;
+	}
+	let realDir: string;
+	try {
+		fs.mkdirSync(dirResult.dir, { recursive: true });
+		realDir = fs.realpathSync(dirResult.dir);
+	} catch (error) {
+		return {
+			ok: false,
+			reason: 'io',
+			message: `output directory "${path.dirname(targetPath)}" cannot be created (${errorMessage(error)}).`,
+		};
+	}
+	if (!insideRoots(realDir, roots)) {
+		return {
+			ok: false,
+			reason: 'path',
+			message:
+				`output path "${targetPath}" resolves outside the allowed content roots (${roots.join(', ')}); ` +
+				'set MCP_CONTENT_ROOTS to widen them.',
+		};
+	}
+	const filePath = path.join(realDir, name);
+	const existing = existingContentFile(filePath, digest);
+	if (existing !== undefined) {
+		return existing;
+	}
+	const temp = path.join(realDir, `.${name}.tmp-${process.pid}-${randomUUID()}`);
+	try {
+		fs.writeFileSync(temp, text, { flag: 'wx', mode: 0o644 });
+		try {
+			fs.linkSync(temp, filePath);
+		} catch (error) {
+			if (isErrnoException(error) && error.code === 'EEXIST') {
+				const raced = existingContentFile(filePath, digest);
+				if (raced !== undefined) {
+					return raced;
+				}
+			}
+			throw error;
+		}
+		return { ok: true, file: { path: filePath, bytes: digest.bytes, sha256: digest.sha256 } };
+	} catch (error) {
+		return {
+			ok: false,
+			reason: 'io',
+			message: `output file "${targetPath}" cannot be written (${errorMessage(error)}).`,
+		};
+	} finally {
+		if (fs.existsSync(temp)) {
+			fs.rmSync(temp, { force: true });
+		}
+	}
+}
+
+/** The outcome for a target path that already exists: same bytes, or a refusal. */
+function existingContentFile(
+	filePath: string,
+	digest: { bytes: number; sha256: string },
+): ContentFileResult | undefined {
+	let stat: fs.Stats;
+	try {
+		stat = fs.lstatSync(filePath);
+	} catch {
+		return undefined;
+	}
+	if (!stat.isFile()) {
+		return {
+			ok: false,
+			reason: 'exists',
+			message: `output path "${filePath}" exists and is not a regular file.`,
+		};
+	}
+	let current: Buffer;
+	try {
+		current = fs.readFileSync(filePath);
+	} catch (error) {
+		return {
+			ok: false,
+			reason: 'io',
+			message: `existing file "${filePath}" cannot be read (${errorMessage(error)}).`,
+		};
+	}
+	const sha256 = createHash('sha256').update(current).digest('hex');
+	if (sha256 === digest.sha256) {
+		return { ok: true, file: { path: filePath, bytes: current.length, sha256 } };
+	}
+	return {
+		ok: false,
+		reason: 'exists',
+		message:
+			`output path "${filePath}" already exists with different content; ` +
+			'choose another outputDir rather than overwriting a file this export did not write.',
 	};
 }
 

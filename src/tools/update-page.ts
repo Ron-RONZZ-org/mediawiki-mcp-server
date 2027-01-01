@@ -35,7 +35,7 @@ const inputSchema = {
 		.string()
 		.optional()
 		.describe(
-			'The content to write, in the existing page\'s content model. Required for every operation except find-replace, and refused for that one. A section replace includes the section heading: begin the source with that heading (get-page with section set returns it), or with a new heading at the same level to rename the section. A source that does not open with a heading at the section\'s level is refused, because it would delete the heading. An appended source that opens a new section must begin on its own line, as in "\\n\\n== History ==\\n\\nBody."; without the leading newline the heading runs on from the last line of the page and is not recognised as a heading.',
+			'The content to write, in the existing page\'s content model. Required for every operation except find-replace, and refused for that one. A section replace includes the section heading: begin the source with that heading (get-page-content with section set returns it), or with a new heading at the same level to rename the section. A source that does not open with a heading at the section\'s level is refused, because it would delete the heading. An appended source that opens a new section must begin on its own line, as in "\\n\\n== History ==\\n\\nBody."; without the leading newline the heading runs on from the last line of the page and is not recognised as a heading.',
 		),
 	sourcePath: z
 		.string()
@@ -62,7 +62,7 @@ const inputSchema = {
 		.positive()
 		.optional()
 		.describe(
-			'Base revision ID for edit-conflict detection; any get-page read that returns wikitext reports it as latestRevisionId. Required when section is set, because the wiki resolves a section number against this revision rather than against whichever is current. If omitted on a write that is not scoped to a section, the update is applied without conflict detection.',
+			'Base revision ID for edit-conflict detection; any get-page-content read that returns wikitext reports it as latestRevisionId. Required when section is set, because the wiki resolves a section number against this revision rather than against whichever is current. If omitted on a write that is not scoped to a section, the update is applied without conflict detection.',
 		),
 	comment: z.string().optional().describe('Summary of the edit'),
 	section: z
@@ -73,7 +73,7 @@ const inputSchema = {
 		.nonnegative()
 		.optional()
 		.describe(
-			'Section number (0 = lead; 1..N = heading sections) or a heading name, from the section list get-page reports. Confines the write to that section: omit it to act on the whole page. A replace also takes out every subsection nested under the section; see removeSubsections.',
+			'Section number (0 = lead; 1..N = heading sections) or a heading name, from the section list get-page-content reports. Confines the write to that section: omit it to act on the whole page. A replace also takes out every subsection nested under the section; see removeSubsections.',
 		),
 	mode: z
 		.enum(['append', 'prepend'])
@@ -142,7 +142,7 @@ function writePlan(args: UpdatePageArgs): WritePlan {
 		section !== undefined && (typeof section === 'string' || section > 0);
 	if (resolved === 'replace' && sectionNeedsRevision && latestId === undefined) {
 		return {
-			error: `Section ${section} names a different section once the page changes, so replacing a section needs latestId to say which revision the number was read from. Any get-page read that returns wikitext reports it as latestRevisionId.`,
+			error: `Section ${section} names a different section once the page changes, so replacing a section needs latestId to say which revision the number was read from. Any get-page-content read that returns wikitext reports it as latestRevisionId.`,
 		};
 	}
 	const { sourcePath } = args;
@@ -254,7 +254,7 @@ async function findReplace(
 export const updatePage: Tool<typeof inputSchema> = {
 	name: 'update-page',
 	description:
-		"Writes to an existing wiki page and returns the new revision ID. The text comes from source or from a local file named by sourcePath (mutually exclusive, with sourcePath the server reads the file itself and the response echoes contentSha256 and contentBytes). On a Wikibase repository the response also carries `wikibaseItem`: the Q-id of the item sitelinked to the page, or null when the page has no item; use it instead of searching for the item. Fails if the page does not exist; for new pages, use create-page. operation says what the write does and section says where: omit section to act on the whole page, or set it to confine the write to one section. For changing part of a page, use operation='find-replace', which carries only the text being rewritten, so nothing outside find can be lost and the rest of the page never has to travel to or from the caller; a find that matches nothing, or more than one place, is refused without writing, which also makes it safe to resend a call whose result never arrived. For replacing a target outright, use operation='replace', whose source must carry every byte meant to survive; it is refused when source would shorten a target too large for one read to return whole, since the rest was never seen. With section set it also takes out every subsection nested under that section, is refused when source would drop them, is refused when source does not begin with the section's heading or introduces a sibling heading, and needs latestId to say which revision the section number was read from. operation='append' and 'prepend' add a delta: a new section at the end of the page is an append whose source begins with the heading, and with section set a prepend inserts one immediately above that section. Pass latestId (reported as latestRevisionId by any get-page read that returns wikitext) for edit-conflict detection: the write is rejected rather than silently clobbering a concurrent change. Each call is a separate revision, and resending an append or prepend whose result never arrived adds the delta a second time.",
+		"Writes to an existing wiki page and returns the new revision ID. The text comes from source or from a local file named by sourcePath (mutually exclusive, with sourcePath the server reads the file itself and the response echoes contentSha256 and contentBytes). On a Wikibase repository the response also carries `wikibaseItem`: the Q-id of the item sitelinked to the page, or null when the page has no item; use it instead of searching for the item. Fails if the page does not exist; for new pages, use create-page. operation says what the write does and section says where: omit section to act on the whole page, or set it to confine the write to one section. For changing part of a page, use operation='find-replace', which carries only the text being rewritten, so nothing outside find can be lost and the rest of the page never has to travel to or from the caller; a find that matches nothing, or more than one place, is refused without writing, which also makes it safe to resend a call whose result never arrived. For replacing a target outright, use operation='replace', whose source must carry every byte meant to survive; it is refused when source would shorten a target too large for one read to return whole, since the rest was never seen. With section set it also takes out every subsection nested under that section, is refused when source would drop them, is refused when source does not begin with the section's heading or introduces a sibling heading, and needs latestId to say which revision the section number was read from. operation='append' and 'prepend' add a delta: a new section at the end of the page is an append whose source begins with the heading, and with section set a prepend inserts one immediately above that section. Pass latestId (reported as latestRevisionId by any get-page-content read that returns wikitext) for edit-conflict detection: the write is rejected rather than silently clobbering a concurrent change. Each call is a separate revision, and resending an append or prepend whose result never arrived adds the delta a second time.",
 	inputSchema,
 	annotations: {
 		title: 'Update page',

@@ -6,13 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- `export-page-to-file` — writes a wiki page's wikitext source and/or rendered HTML to files in an allow-root (`MCP_CONTENT_ROOTS`, default `/veramiko`) and returns their paths, byte sizes, SHA-256 digests and the page metadata instead of the body. Always writes `<title>-<rev>-<site>-OUTLINE.wiki` (the numbered section outline whose numbers `section=` accepts), alongside `-SOURCE.wiki` for `content='source'`, `-RENDERED-CONTENT.html` for `content='html'`, or both for `content='both'`. `<site>` is the new per-wiki `siteLabel` config field (default: the wiki's key). File names carry the revision, so a repeated call is idempotent and an existing file is accepted only when it already holds identical bytes; each file is capped at 2 MiB (the `sourcePath` limit). The whole page is exported — never truncated, and the page-outline threshold does not apply.
+- `siteLabel` per-wiki config field: the `<site>` label in exported file names.
+- `writesWiki` tool-descriptor field for wiki-scoped tools whose only side effect is local: `export-page-to-file` declares `readOnlyHint: false` (honest for clients) and `writesWiki: false`, so read-only wikis still serve it and hosted OAuth does not demand write sign-in for it.
+
+### Changed
+
+- Renamed `get-page` to `get-page-content`. The upstream name `get-page` stays registered permanently as an undocumented compatibility alias (same behaviour), so existing prompts and clients keep working; tool descriptions and docs now name `get-page-content`.
+
 ### Changed
 
 - Removed the transitional compatibility for the extension rename: packs now accept only the `LibreScienceTools` extension name in siteinfo, and the field-contract fetch calls only `action=libresciencetools-contract` (the legacy `EmbeddableContent` name and `embeddable-contract` action are no longer accepted).
 
 ### Added
 
-- `sourcePath` on `create-page`, `update-page`, `animation-create`, `animation-update`, `geogebra-create` and `geogebra-update`: the server reads a local file from an allow-root (`MCP_CONTENT_ROOTS`, default `/veramiko`) instead of the caller sending its text, and the write echoes `contentSha256` and `contentBytes` of the text written. `get-page`'s wikitext payload also reports `contentSha256` and `contentBytes`.
+- `sourcePath` on `create-page`, `update-page`, `animation-create`, `animation-update`, `geogebra-create` and `geogebra-update`: the server reads a local file from an allow-root (`MCP_CONTENT_ROOTS`, default `/veramiko`) instead of the caller sending its text, and the write echoes `contentSha256` and `contentBytes` of the text written. `get-page-content`'s wikitext payload also reports `contentSha256` and `contentBytes`.
 - `entity-describe-type` now covers the contract-driven `animation` (HTML animations and GeoGebra) and `lego` flows: field table, required-on-create fields, clearable fields and an example.
 - The startup field-contract prime retries in the background (10 s, 30 s, 2 min, 5 min) after a failed fetch, so `tools/list` is rebuilt from a warm cache instead of staying without the contract-driven fields.
 - `page`, `content` and `sourcePath` are always advertised by the animation and GeoGebra tool schemas, even when the field-contract cache was cold at server start.

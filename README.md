@@ -21,7 +21,8 @@ Every tool that operates on a wiki accepts an optional `wiki` argument naming th
 | `get-file-text` | Returns the wiki's precomputed **Markdown extraction of a PDF** (Apache Tika text + OCR where the PDF has no text layer), with character count, extraction timestamp and a partial flag. Use it for reading a PDF instead of downloading and parsing/OCRing it; internal-use files obey the wiki's login gate. If no extraction exists yet, an operator can run the wiki's `maintenance/extractPdfText.php` backfill. |
 | `get-file-data` (deprecated) | Compatibility alias of `get-file-content` with the old `image`/`text` interface; new calls should use `get-file-content`. |
 | `get-links-here` | List pages that reference a wiki page — pages that link to it, embed it as a template, or display it as a file (select via `type`), including pages that reach it through a redirect. Up to 500 per call, paginated via `continueFrom`. |
-| `get-page` | Fetch a wiki page. |
+| `export-page-to-file` | Export a page's wikitext source and/or rendered HTML to files in a local content root (`MCP_CONTENT_ROOTS`), always writing the numbered section outline alongside; returns the file paths, sizes, SHA-256 digests and the page metadata instead of the body. |
+| `get-page-content` | Fetch a wiki page (wikitext source, rendered HTML, section outline, or metadata only). |
 | `get-page-history` | List recent revisions of a wiki page. |
 | `get-pages` | Fetch multiple wiki pages in one call (up to 50). |
 | `get-recent-changes` | List recent change events across the wiki, filterable by timestamp, namespace, user, tag, type, and hide flags (up to 50 per call, paginated via `continue`). |
