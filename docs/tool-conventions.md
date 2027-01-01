@@ -151,7 +151,7 @@ Tools that return variable-size result sets or content bodies have a per-call ca
 - **Without continuation** (`capped-no-continuation`, the only remedy is a narrower query): the count returned, the limit, and a hint naming the narrowing available.
 - **Content truncated** (`content-truncated`, the response body exceeded the byte budget): the bytes returned and the bytes available, a `remedyHint` — a full sentence of the form `"To <purpose>, <action>."` — and, where narrower targets exist, a `sections` list naming them.
 
-Each `sections` entry carries the number that addresses it, as `"3 (History)"`. That number is the section's own `index` from the API, never its position in the list: a transcluded heading occupies a position but no `section=` value addresses it, so numbering by position sends a caller to a different section than the one it read. Transcluded headings are left out of the list for the same reason.
+Each `sections` entry is a structured `SectionRef` (`{ section, heading, level, editable, bytes }`, `src/results/sectionRef.ts`). `section` carries the number that addresses it; the number is the section's own `index` from the API, never its position in the list: a transcluded heading occupies a position but no `section=` value addresses it, so numbering by position sends a caller to a different section than the one it read. Transcluded headings are left out of the list for the same reason. With `humanForm=true` the list renders to the legacy outline lines (`"3 (History) — 2.1 KB"`).
 
 Where the narrowing a parameter offers is exhausted — the call already names the single item the response can be narrowed to, so naming it again returns the same response — no action remains, and the `remedyHint` says so instead. `get-page-content` truncating a `section=N` read names that section's own subsections, the only narrower target it has; where the section has none, the remedy says no narrower read exists rather than pointing back at the call that just truncated.
 
@@ -164,6 +164,10 @@ The budget is per response, not per body, and it bounds the content bodies rathe
 This convention doesn't apply to tools that reject oversize input (e.g. `get-pages`' 50-title cap): those return an error, not a truncation marker.
 
 There is no MCP-spec-level budget for tool output. Cap sizes are chosen to stay under Anthropic's 25,000-token Claude Code default ([Writing tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)), which a client enforces by cutting the response itself, unmarked — the failure the cap exists to pre-empt. Wikitext runs around three bytes to the token, markup being denser than prose, so the 75000-byte default sits near 25,000 tokens and a larger one would not. Revisit when [MCP discussion #2211](https://github.com/modelcontextprotocol/modelcontextprotocol/discussions/2211) ratifies a standard.
+
+#### Structured sections and `humanForm`
+
+Section outlines are structured objects by default: `get-page-content` and `get-pages` return `sections` as `SectionRef[]`, truncation markers carry `SectionRef[]`, and `locate-html-comments` returns its `outline` as `SectionRef & { comments }`. Every tool except the wiki-management pair accepts an optional `humanForm` boolean: `true` restores the legacy human-readable outline strings (`"0 (Lead) — 512 B"`, `"1 (History) — 2.1 KB"`, and `— N comments` for `locate-html-comments`) in both response channels, leaving the rest of the payload untouched. The server-wide default comes from the `humanForm` config key, overridden by `MCP_HUMAN_FORM`; a per-call `humanForm` wins over it. The dispatcher resolves it once per call and stores it in the request scope, so a tool builds structured payloads and never branches on the flag.
 
 #### Response channels
 

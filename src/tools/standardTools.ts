@@ -11,6 +11,7 @@ import { getRecentChanges } from './get-recent-changes.ts';
 import { searchPage } from './search-page.ts';
 import { searchPageByPrefix } from './search-page-by-prefix.ts';
 import { parseWikitext } from './parse-wikitext.ts';
+import { locateHtmlComments } from './locate-html-comments.ts';
 import { comparePages } from './compare-pages.ts';
 import { getFileInfo } from './get-file-info.ts';
 import { getFileContent } from './get-file-content.ts';
@@ -60,6 +61,7 @@ export const standardTools: Tool<any>[] = [
 	searchPage,
 	searchPageByPrefix,
 	parseWikitext,
+	locateHtmlComments,
 	comparePages,
 	getFileInfo,
 	getFileContent,

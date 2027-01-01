@@ -1,6 +1,7 @@
 {
   "allowWikiManagement": true,
   "defaultWiki": "en.wikipedia.org",
+  "humanForm": false,
   "wikis": {
     "en.wikipedia.org": {
       "sitename": "Wikipedia",
