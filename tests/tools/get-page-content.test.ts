@@ -8,7 +8,11 @@ import { getPage } from '../../src/tools/get-page.ts';
 import { dispatch } from '../../src/runtime/dispatcher.ts';
 import { ContentFormat } from '../../src/results/contentFormat.ts';
 import { SectionServiceImpl } from '../../src/services/sectionService.ts';
-import { assertStructuredError, assertStructuredSuccess } from '../helpers/structuredResult.ts';
+import {
+	assertStructuredData,
+	assertStructuredError,
+	assertStructuredSuccess,
+} from '../helpers/structuredResult.ts';
 
 type MockMwn = ReturnType<typeof createMockMwn>;
 
@@ -419,9 +423,14 @@ describe('get-page-content', () => {
 			ctx,
 		);
 
-		const text = assertStructuredSuccess(result);
-		expect(text).toContain('Size: 12345');
-		expect(text).toContain('Sections:\n- 0 (Lead)\n- 1 (History)\n- 2 (Background)');
+		assertStructuredSuccess(result);
+		const data = assertStructuredData(result);
+		expect(data.size).toBe(12345);
+		expect(data.sections).toEqual([
+			{ section: '0', heading: null, level: 0, editable: true, bytes: null },
+			{ section: '1', heading: 'History', level: 0, editable: true, bytes: null },
+			{ section: '2', heading: 'Background', level: 0, editable: true, bytes: null },
+		]);
 	});
 
 	it('attaches content-truncated truncation when source exceeds the byte cap', async () => {
@@ -463,7 +472,10 @@ describe('get-page-content', () => {
 		expect(text).toContain('  Total bytes: 75001');
 		expect(text).toContain('  Item noun: wikitext');
 		expect(text).toContain('  Tool name: get-page-content');
-		expect(text).toContain('  Sections:\n  - 0 (Lead)\n  - 1 (History)');
+		expect(assertStructuredData(result).truncation.sections).toEqual([
+			{ section: '0', heading: null, level: 0, editable: true, bytes: null },
+			{ section: '1', heading: 'History', level: 2, editable: true, bytes: null },
+		]);
 	});
 
 	it('omits truncation when source is exactly at the byte cap', async () => {
@@ -542,7 +554,10 @@ describe('get-page-content', () => {
 		expect(text).toContain('  Returned bytes: 75000');
 		expect(text).toContain('  Item noun: HTML');
 		expect(text).toContain('  Tool name: get-page-content');
-		expect(text).toContain('  Sections:\n  - 0 (Lead)\n  - 1 (Heading)');
+		expect(assertStructuredData(result).truncation.sections).toEqual([
+			{ section: '0', heading: null, level: 0, editable: true, bytes: null },
+			{ section: '1', heading: 'Heading', level: 2, editable: true, bytes: null },
+		]);
 	});
 
 	// A caller that already passed section=N cannot narrow by passing it again,
@@ -572,7 +587,10 @@ describe('get-page-content', () => {
 		);
 
 		const text = assertStructuredSuccess(result);
-		expect(text).toContain('  Sections:\n  - 2 (Origins)\n  - 3 (Modern era)');
+		expect(assertStructuredData(result).truncation.sections).toEqual([
+			{ section: '2', heading: 'Origins', level: 3, editable: true, bytes: null },
+			{ section: '3', heading: 'Modern era', level: 3, editable: true, bytes: null },
+		]);
 		expect(text).not.toContain('Geography');
 		expect(text).toContain('subsection numbers');
 	});
@@ -744,15 +762,19 @@ describe('get-page-content outline-first', () => {
 
 	it('returns the outline instead of the body for an oversized whole-page read', async () => {
 		const ctx = contextOn(bigPage(50000), { sections: new SectionServiceImpl() });
-		const text = assertStructuredSuccess(
-			await getPageContent.handle(
-				{ title: 'Big', content: ContentFormat.source, metadata: false },
-				ctx,
-			),
+		const result = await getPageContent.handle(
+			{ title: 'Big', content: ContentFormat.source, metadata: false },
+			ctx,
 		);
+		const text = assertStructuredSuccess(result);
 		expect(text).not.toContain('Source:');
 		expect(text).toContain('Reason: content-omitted');
-		expect(text).toContain('1 (History) —');
+		expect(assertStructuredData(result).truncation.sections[1]).toMatchObject({
+			section: '1',
+			heading: 'History',
+			level: 2,
+			editable: true,
+		});
 		expect(text).toContain('Remedy hint:');
 	});
 
@@ -845,5 +867,51 @@ describe('get-page compatibility alias', () => {
 		);
 		const text = assertStructuredSuccess(result);
 		expect(text).toContain('Source: Hello world');
+	});
+});
+
+describe('get-page-content humanForm', () => {
+	it('returns structured sections by default and legacy outline lines under humanForm=true', async () => {
+		const mock = wikiHolding({
+			page: {
+				pageid: 1,
+				title: 'Test Page',
+				revisions: [
+					{
+						revid: 42,
+						timestamp: '2026-01-01T00:00:00Z',
+						contentmodel: 'wikitext',
+						size: 12345,
+					},
+				],
+			},
+			sections: [{ line: 'History', index: '1', level: '2' }],
+		});
+		const ctx = contextOn(mock, { sections: new SectionServiceImpl() });
+
+		const structured = await dispatch(
+			getPageContent,
+			ctx,
+		)({
+			title: 'Test Page',
+			content: ContentFormat.none,
+			metadata: true,
+		});
+		expect(assertStructuredData(structured).sections).toEqual([
+			{ section: '0', heading: null, level: 0, editable: true, bytes: null },
+			{ section: '1', heading: 'History', level: 2, editable: true, bytes: null },
+		]);
+
+		const legacy = await dispatch(
+			getPageContent,
+			ctx,
+		)({
+			title: 'Test Page',
+			content: ContentFormat.none,
+			metadata: true,
+			humanForm: true,
+		});
+		const text = assertStructuredSuccess(legacy);
+		expect(text).toContain('Sections:\n- 0 (Lead)\n- 1 (History)');
 	});
 });

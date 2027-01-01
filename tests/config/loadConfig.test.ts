@@ -149,6 +149,55 @@ describe('parseConfig', () => {
 		});
 	});
 
+	describe('humanForm', () => {
+		it('defaults to false', () => {
+			const config = parse({
+				defaultWiki: 'w',
+				wikis: { w: { ...baseWiki, token: null } },
+			});
+
+			expect(config.humanForm).toBe(false);
+		});
+
+		it('preserves humanForm: true from the config file', () => {
+			const config = parse({
+				humanForm: true,
+				defaultWiki: 'w',
+				wikis: { w: { ...baseWiki, token: null } },
+			});
+
+			expect(config.humanForm).toBe(true);
+		});
+
+		it('lets MCP_HUMAN_FORM override the config file', () => {
+			const config = parse(
+				{ humanForm: false, defaultWiki: 'w', wikis: { w: { ...baseWiki, token: null } } },
+				{ MCP_HUMAN_FORM: 'true' },
+			);
+
+			expect(config.humanForm).toBe(true);
+		});
+
+		it('rejects an unrecognised MCP_HUMAN_FORM value', () => {
+			expect(() =>
+				parse(
+					{ defaultWiki: 'w', wikis: { w: { ...baseWiki, token: null } } },
+					{ MCP_HUMAN_FORM: 'maybe' },
+				),
+			).toThrow(/MCP_HUMAN_FORM must be true or false/);
+		});
+
+		it('rejects a non-boolean humanForm config key', () => {
+			expect(() =>
+				parse({
+					humanForm: 'yes',
+					defaultWiki: 'w',
+					wikis: { w: { ...baseWiki, token: null } },
+				}),
+			).toThrow(/humanForm must be a boolean/);
+		});
+	});
+
 	describe('per-wiki readOnly', () => {
 		it('preserves readOnly: true through the loader', () => {
 			const config = parse({

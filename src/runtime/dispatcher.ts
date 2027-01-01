@@ -113,6 +113,10 @@ async function runDispatchInner<TSchema extends ZodRawShape, TCtx extends Shared
 	resolvedKey?: string,
 ): Promise<CallToolResult> {
 	const started = monotonicNow();
+	// The per-call argument wins over the server default; the SDK validated it
+	// as a boolean when the tool's schema carries the shared field.
+	const rawHumanForm = (args as { humanForm?: unknown }).humanForm;
+	const humanForm = typeof rawHumanForm === 'boolean' ? rawHumanForm : ctx.humanFormDefault;
 	let outcome: ToolOutcome = 'success';
 	let errorText: string | undefined;
 	let upstreamStatus: number | undefined;
@@ -122,7 +126,7 @@ async function runDispatchInner<TSchema extends ZodRawShape, TCtx extends Shared
 		// Armed here rather than around the whole of dispatch() so an interactive
 		// OAuth login does not spend the budget before the tool runs.
 		result = await withRequestFields(
-			{ deadline: callDeadline(WIKI_CALL_TIMEOUT_MS, 'calling') },
+			{ deadline: callDeadline(WIKI_CALL_TIMEOUT_MS, 'calling'), humanForm },
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the SDK validated args against the registered schema (dynamic contract fields included)
 			() => tool.handle(args as z.infer<z.ZodObject<TSchema>>, ctx),
 		);
@@ -193,7 +197,7 @@ async function runDispatchInner<TSchema extends ZodRawShape, TCtx extends Shared
 		result.structuredContent !== null &&
 		!Array.isArray(result.structuredContent)
 	) {
-		result = structuredResult({ ...result.structuredContent, wiki: resolvedKey });
+		result = structuredResult({ ...result.structuredContent, wiki: resolvedKey }, humanForm);
 	}
 
 	emitToolCall(ctx.metrics, {

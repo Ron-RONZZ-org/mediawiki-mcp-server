@@ -1,5 +1,6 @@
 import type { TruncationInfo } from '../results/truncation.ts';
-import { toOutlineLines, type SectionEntry } from './sectionService.ts';
+import { sectionRefOf, toSectionRefs } from '../results/sectionRef.ts';
+import type { SectionEntry } from './sectionService.ts';
 import { editableChildrenOf } from './sectionSubtree.ts';
 
 /**
@@ -40,7 +41,7 @@ export function sectionContentTruncation({
 	} as const;
 
 	if (section === undefined) {
-		const outline = toOutlineLines(entries, totalBytes);
+		const outline = toSectionRefs(entries, totalBytes);
 		// A page whose only entry is the lead has no heading to narrow to, and
 		// section 0 of such a page is the page, so naming it returns these same
 		// bytes. Not naming get-page-content "again" keeps the sentence true for a
@@ -68,7 +69,7 @@ export function sectionContentTruncation({
 	}
 	return {
 		...base,
-		sections: subsections.map((s) => `${s.index} (${s.line})`),
+		sections: subsections.map((s) => sectionRefOf(s)),
 		remedyHint:
 			'To read part of this section, call get-page-content again with one of the subsection numbers listed.',
 	};
@@ -91,7 +92,7 @@ export function omittedContentTruncation({
 	readonly itemNoun: string;
 	readonly toolName: string;
 }): TruncationInfo {
-	const outline = toOutlineLines(entries, totalBytes);
+	const outline = toSectionRefs(entries, totalBytes);
 	return {
 		reason: 'content-omitted',
 		totalBytes,

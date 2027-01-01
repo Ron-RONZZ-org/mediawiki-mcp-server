@@ -25,6 +25,8 @@ export interface SharedContext {
 	readonly editFor: (wiki: CallWiki) => EditService;
 	readonly wikis: WikiRegistry;
 	readonly defaultWikiKey: string;
+	/** Server-wide default for the `humanForm` argument. */
+	readonly humanFormDefault: boolean;
 	readonly uploadDirs: UploadDirs;
 	readonly mediaDirs: MediaDirs;
 	readonly wikiCache: WikiCache;

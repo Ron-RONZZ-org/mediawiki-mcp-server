@@ -12,6 +12,8 @@ import { WikiProbeImpl, type WikiProbe } from './wikiProbe.ts';
 export interface AppState {
 	readonly wikiRegistry: WikiRegistry;
 	readonly defaultWikiKey: string;
+	/** Server-wide default for the `humanForm` argument, from config. */
+	readonly humanFormDefault: boolean;
 	readonly uploadDirs: UploadDirs;
 	readonly mediaDirs: MediaDirs;
 	readonly mwnProvider: MwnProvider;
@@ -32,6 +34,7 @@ export function createAppState(config: Config): AppState {
 	return {
 		wikiRegistry,
 		defaultWikiKey: config.defaultWiki,
+		humanFormDefault: config.humanForm === true,
 		uploadDirs,
 		mediaDirs,
 		mwnProvider,

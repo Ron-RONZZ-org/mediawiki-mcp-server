@@ -95,6 +95,7 @@ export function fakeContext(overrides: Partial<ToolContext> = {}): ToolContext {
 			isManagementAllowed: () => true,
 		},
 		defaultWikiKey: 'test-wiki',
+		humanFormDefault: false,
 		uploadDirs: new UploadDirsImpl([]),
 		mediaDirs: new MediaDirsImpl([]),
 		wikiCache: { invalidate: throws('wikiCache.invalidate') as never },

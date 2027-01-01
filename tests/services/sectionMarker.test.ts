@@ -28,7 +28,13 @@ describe('sectionContentTruncation', () => {
 			reason: 'content-truncated',
 			returnedBytes: 50000,
 			totalBytes: 60000,
-			sections: ['0 (Lead)', '1 (History)', '2 (Origins)', '3 (Modern era)', '4 (Geography)'],
+			sections: [
+				{ section: '0', heading: null, level: 0, editable: true, bytes: null },
+				{ section: '1', heading: 'History', level: 2, editable: true, bytes: null },
+				{ section: '2', heading: 'Origins', level: 3, editable: true, bytes: null },
+				{ section: '3', heading: 'Modern era', level: 3, editable: true, bytes: null },
+				{ section: '4', heading: 'Geography', level: 2, editable: true, bytes: null },
+			],
 		});
 		expect(info.reason === 'content-truncated' && info.remedyHint).toContain('section=N');
 	});
@@ -38,7 +44,12 @@ describe('sectionContentTruncation', () => {
 	it("offers the requested section's subsections when the read was narrowed", () => {
 		const info = marker(1);
 
-		expect(info).toMatchObject({ sections: ['2 (Origins)', '3 (Modern era)'] });
+		expect(info).toMatchObject({
+			sections: [
+				{ section: '2', heading: 'Origins', level: 3, editable: true, bytes: null },
+				{ section: '3', heading: 'Modern era', level: 3, editable: true, bytes: null },
+			],
+		});
 		expect(info.reason === 'content-truncated' && info.remedyHint).toContain('subsection numbers');
 	});
 
@@ -98,6 +109,8 @@ describe('sectionContentTruncation', () => {
 			{ index: '2', level: 3, line: 'Origins', editable: true },
 		]);
 
-		expect(info).toMatchObject({ sections: ['2 (Origins)'] });
+		expect(info).toMatchObject({
+			sections: [{ section: '2', heading: 'Origins', level: 3, editable: true, bytes: null }],
+		});
 	});
 });

@@ -48,8 +48,9 @@ describe('register', () => {
 			'description',
 			'inputSchema',
 		]);
-		// Wiki-scoped tools (the default) get the shared `wiki` field merged in.
-		expect(Object.keys(registeredShape(registerTool))).toEqual(['a', 'wiki']);
+		// Wiki-scoped tools (the default) get the shared `wiki` and `humanForm`
+		// fields merged in.
+		expect(Object.keys(registeredShape(registerTool))).toEqual(['a', 'humanForm', 'wiki']);
 	});
 
 	it('omits the wiki field for non-wiki-scoped tools', () => {
@@ -65,6 +66,27 @@ describe('register', () => {
 				readOnlyHint: true,
 				destructiveHint: false,
 				idempotentHint: true,
+				openWorldHint: true,
+			},
+			handle: async () => ({ content: [] }),
+		};
+		register(server, tool, vi.fn());
+		expect(Object.keys(registeredShape(registerTool))).toEqual(['a', 'humanForm']);
+	});
+
+	it('omits the humanForm field for the wiki-management tools', () => {
+		const registerTool = vi.fn().mockReturnValue({ x: 1 });
+		const server = { registerTool } as never;
+		const tool: Tool<{ a: z.ZodString }, SharedContext> = {
+			name: 'add-wiki',
+			description: 'd',
+			wikiScoped: false,
+			inputSchema: { a: z.string() },
+			annotations: {
+				title: 'A',
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: false,
 				openWorldHint: true,
 			},
 			handle: async () => ({ content: [] }),

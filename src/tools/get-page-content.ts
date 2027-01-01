@@ -12,11 +12,8 @@ import {
 	type TruncatedContent,
 	type TruncationInfo,
 } from '../results/truncation.ts';
-import {
-	resolveSectionName,
-	toOutlineLines,
-	type SectionEntry,
-} from '../services/sectionService.ts';
+import { resolveSectionName, type SectionEntry } from '../services/sectionService.ts';
+import { toSectionRefs, type SectionRef } from '../results/sectionRef.ts';
 import { omittedContentTruncation, sectionContentTruncation } from '../services/sectionMarker.ts';
 import { hashText } from '../services/contentSource.ts';
 
@@ -65,7 +62,7 @@ interface PagePayload {
 	contentModel?: string;
 	size?: number;
 	url?: string;
-	sections?: string[];
+	sections?: SectionRef[];
 	source?: string;
 	contentSha256?: string;
 	contentBytes?: number;
@@ -222,7 +219,7 @@ async function metadataPayload(
 		latestRevisionTimestamp: revision?.timestamp,
 		contentModel: revision?.contentmodel,
 		size: revision?.size,
-		sections: toOutlineLines(await listSections(), revision?.size),
+		sections: toSectionRefs(await listSections(), revision?.size),
 		url: await buildPageUrl(ctx, page.title),
 	};
 }
