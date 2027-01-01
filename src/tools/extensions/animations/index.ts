@@ -1,6 +1,12 @@
 import type { ExtensionPack } from '../types.ts';
 import { createAnimation } from './create-animation.ts';
 import { updateAnimation } from './update-animation.ts';
+import {
+	animationTestGet,
+	animationTestRemove,
+	animationTestRun,
+	animationTestSet,
+} from './animation-test.ts';
 import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/libresciencetools/constant.ts';
 
 /**
@@ -13,5 +19,12 @@ import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/lib
 export const animationsPack: ExtensionPack = {
 	id: 'animation',
 	extensionNames: LIBRESCIENCETOOLS_EXTENSION_NAMES,
-	tools: [createAnimation, updateAnimation],
+	tools: [
+		createAnimation,
+		updateAnimation,
+		animationTestGet,
+		animationTestSet,
+		animationTestRemove,
+		animationTestRun,
+	],
 };
