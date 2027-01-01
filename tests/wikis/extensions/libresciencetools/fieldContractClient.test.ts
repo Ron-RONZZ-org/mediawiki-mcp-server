@@ -214,6 +214,38 @@ describe('field contract compilation', () => {
 		expect(validate({ kind: 'not-a-kind' })).toBe(false);
 	});
 
+	it('names the kinds that expose each merged field in the schema description', () => {
+		clearContractCacheForTests();
+		seedContractForTests('test-wiki', fixtureCopy());
+		const schema = buildAddToolJsonSchema(
+			'semantic-entity',
+			{ kind: z.string() },
+			{ kindField: 'kind' },
+		);
+		const defs = schema.$defs as Record<string, { description?: string }>;
+		// label is shared by software, collective and other — never person.
+		expect(defs.label.description).toBe('Label. (kinds: collective, other, software)');
+		expect(defs.givenName.description).toBe('Given name. (kinds: fictional-character, person)');
+		expect(defs.givenName.description).not.toContain('collective');
+		// The annotation is additive: the wiki's own description text is kept.
+		expect(defs.dateOfBirth.description).toContain('Date of birth.');
+	});
+
+	it('still names the kinds when the field has no description', () => {
+		clearContractCacheForTests();
+		const doc = fixtureCopy();
+		doc.flows['semantic-entity'].$defs.bare = { type: 'string' };
+		doc.flows['semantic-entity'].kinds!.person.properties.bare = { $ref: '#/$defs/bare' };
+		seedContractForTests('test-wiki', doc);
+		const schema = buildAddToolJsonSchema(
+			'semantic-entity',
+			{ kind: z.string() },
+			{ kindField: 'kind' },
+		);
+		const defs = schema.$defs as Record<string, { description?: string }>;
+		expect(defs.bare.description).toBe('kinds: person');
+	});
+
 	it('advertises a field added to the contract without a code change', () => {
 		clearContractCacheForTests();
 		const doc = fixtureCopy();

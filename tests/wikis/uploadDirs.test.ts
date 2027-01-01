@@ -89,4 +89,11 @@ describe('UploadDirsImpl.resolve', () => {
 		);
 		expect(resolved).toBe('/var/lib/photos/b.jpg');
 	});
+
+	it('names the allowed roots in the rejection, so a caller can pick a valid one', async () => {
+		vi.mocked(realpath).mockResolvedValueOnce('/etc/passwd');
+		await expect(
+			resolveIn(['/home/user/uploads', '/srv/media'], '/home/user/uploads/../secret.key'),
+		).rejects.toThrow('Allowed roots: /home/user/uploads, /srv/media');
+	});
 });
