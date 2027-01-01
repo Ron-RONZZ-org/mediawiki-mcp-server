@@ -11,7 +11,7 @@ Every stderr line is a JSON object. Each line has `ts` (ISO-8601 UTC) and `level
 Every tool invocation emits one line:
 
 ```json
-{"ts":"...","level":"info","event":"tool_call","tool":"get-page","wiki":"example.org","target":"Main Page","outcome":"success","duration_ms":142,"caller":"sha256:7f2a4c1d9e0b","upstream_status":200,"truncated":false}
+{"ts":"...","level":"info","event":"tool_call","tool":"get-page-content","wiki":"example.org","target":"Main Page","outcome":"success","duration_ms":142,"caller":"sha256:7f2a4c1d9e0b","upstream_status":200,"truncated":false}
 ```
 
 Fields you'll filter on:
@@ -75,8 +75,8 @@ Sample scrape:
 ```
 # HELP mcp_tool_calls_total Total number of MCP tool invocations, labelled by tool, wiki, and outcome.
 # TYPE mcp_tool_calls_total counter
-mcp_tool_calls_total{tool="get-page",wiki="example.org",outcome="success"} 142
-mcp_tool_calls_total{tool="get-page",wiki="example.org",outcome="not_found"} 4
+mcp_tool_calls_total{tool="get-page-content",wiki="example.org",outcome="success"} 142
+mcp_tool_calls_total{tool="get-page-content",wiki="example.org",outcome="not_found"} 4
 
 # HELP mcp_inflight_requests Number of /mcp requests currently being served (subscription streams excluded).
 # TYPE mcp_inflight_requests gauge

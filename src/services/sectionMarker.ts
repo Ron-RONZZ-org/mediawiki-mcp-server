@@ -43,8 +43,8 @@ export function sectionContentTruncation({
 		const outline = toOutlineLines(entries, totalBytes);
 		// A page whose only entry is the lead has no heading to narrow to, and
 		// section 0 of such a page is the page, so naming it returns these same
-		// bytes. Not naming get-page "again" keeps the sentence true for a
-		// get-pages caller, which never called get-page in the first place.
+		// bytes. Not naming get-page-content "again" keeps the sentence true for a
+		// get-pages caller, which never called get-page-content in the first place.
 		if (outline.length === 1) {
 			return {
 				...base,
@@ -54,7 +54,7 @@ export function sectionContentTruncation({
 		return {
 			...base,
 			sections: outline,
-			remedyHint: 'To read a specific section, call get-page with section=N.',
+			remedyHint: 'To read a specific section, call get-page-content with section=N.',
 		};
 	}
 
@@ -70,7 +70,7 @@ export function sectionContentTruncation({
 		...base,
 		sections: subsections.map((s) => `${s.index} (${s.line})`),
 		remedyHint:
-			'To read part of this section, call get-page again with one of the subsection numbers listed.',
+			'To read part of this section, call get-page-content again with one of the subsection numbers listed.',
 	};
 }
 
@@ -100,7 +100,7 @@ export function omittedContentTruncation({
 		sections: outline,
 		remedyHint:
 			outline.length > 1
-				? 'The page is large, so only its outline is shown. Call get-page with section=N to read one section, or pass full=true to read the whole page (truncated at the byte cap).'
+				? 'The page is large, so only its outline is shown. Call get-page-content with section=N to read one section, or pass full=true to read the whole page (truncated at the byte cap).'
 				: 'The page has no sections, so pass full=true to read it (truncated at the byte cap).',
 	};
 }

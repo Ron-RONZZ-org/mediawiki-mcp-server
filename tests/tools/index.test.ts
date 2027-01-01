@@ -223,6 +223,10 @@ describe('registerAllTools — per-wiki readOnly', () => {
 			for (const w of WRITE_TOOLS) {
 				expect(names).not.toContain(w);
 			}
+			expect(names).toContain('get-page-content');
+			// Reads the wiki, writes only local files: not a wiki write.
+			expect(names).toContain('export-page-to-file');
+			// Permanent compatibility alias.
 			expect(names).toContain('get-page');
 		} finally {
 			wikiStore.byKey = originalByKey;

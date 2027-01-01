@@ -72,7 +72,7 @@ export async function findReplaceSplice(
 				: '';
 		return {
 			refusal: format.invalidInput(
-				`No replacement was made: find did not appear in ${scope}.${applied} Read the current wikitext with get-page and copy find from it exactly, whitespace and template markup included.`,
+				`No replacement was made: find did not appear in ${scope}.${applied} Read the current wikitext with get-page-content and copy find from it exactly, whitespace and template markup included.`,
 			),
 		};
 	}

@@ -3,6 +3,7 @@ import { hashText } from '../../src/services/contentSource.ts';
 import { createMockMwn } from '../helpers/mock-mwn.ts';
 import { fakeContext, probeReporting, contextOn } from '../helpers/fakeContext.ts';
 import { wikiAnswering } from '../helpers/wikiAnswering.ts';
+import { getPageContent } from '../../src/tools/get-page-content.ts';
 import { getPage } from '../../src/tools/get-page.ts';
 import { dispatch } from '../../src/runtime/dispatcher.ts';
 import { ContentFormat } from '../../src/results/contentFormat.ts';
@@ -37,7 +38,7 @@ function pageReads(mock: MockMwn): Record<string, unknown>[] {
 		.filter((params) => params.action === 'query');
 }
 
-describe('get-page', () => {
+describe('get-page-content', () => {
 	it('returns page source', async () => {
 		const mock = wikiHolding({
 			page: {
@@ -55,7 +56,7 @@ describe('get-page', () => {
 		});
 		const ctx = contextOn(mock);
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.source,
@@ -92,7 +93,7 @@ describe('get-page', () => {
 		});
 		const ctx = contextOn(mock);
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.html,
@@ -123,7 +124,7 @@ describe('get-page', () => {
 			sections: new SectionServiceImpl(),
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.none,
@@ -151,7 +152,7 @@ describe('get-page', () => {
 		});
 		const ctx = contextOn(mock);
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Missing Page',
 				content: ContentFormat.source,
@@ -183,7 +184,7 @@ describe('get-page', () => {
 			sections: new SectionServiceImpl(),
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.source,
@@ -204,7 +205,7 @@ describe('get-page', () => {
 		const ctx = contextOn(mock);
 
 		const result = await dispatch(
-			getPage,
+			getPageContent,
 			ctx,
 		)({
 			title: 'Test Page',
@@ -222,7 +223,7 @@ describe('get-page', () => {
 		});
 
 		const result = await dispatch(
-			getPage,
+			getPageContent,
 			contextOn(wiki.mwn),
 		)({ title: 'Test Page', content: ContentFormat.source, metadata: false });
 
@@ -246,7 +247,7 @@ describe('get-page', () => {
 		});
 		const ctx = contextOn(mock);
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.source,
@@ -281,7 +282,7 @@ describe('get-page', () => {
 		const mock = createMockMwn({ request });
 		const ctx = contextOn(mock);
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.html,
@@ -305,7 +306,7 @@ describe('get-page', () => {
 	it('rejects section with content="none"', async () => {
 		const ctx = fakeContext();
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.none,
@@ -340,7 +341,7 @@ describe('get-page', () => {
 			sections: new SectionServiceImpl(),
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.source,
@@ -373,7 +374,7 @@ describe('get-page', () => {
 			sections: new SectionServiceImpl(),
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'No Size',
 				content: ContentFormat.none,
@@ -409,7 +410,7 @@ describe('get-page', () => {
 			sections: new SectionServiceImpl(),
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.none,
@@ -444,7 +445,7 @@ describe('get-page', () => {
 			sections: new SectionServiceImpl(),
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Big',
 				content: ContentFormat.source,
@@ -461,7 +462,7 @@ describe('get-page', () => {
 		expect(text).toContain('  Returned bytes: 75000');
 		expect(text).toContain('  Total bytes: 75001');
 		expect(text).toContain('  Item noun: wikitext');
-		expect(text).toContain('  Tool name: get-page');
+		expect(text).toContain('  Tool name: get-page-content');
 		expect(text).toContain('  Sections:\n  - 0 (Lead)\n  - 1 (History)');
 	});
 
@@ -483,7 +484,7 @@ describe('get-page', () => {
 		});
 		const ctx = contextOn(mock);
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Exact',
 				content: ContentFormat.source,
@@ -523,7 +524,7 @@ describe('get-page', () => {
 			sections: new SectionServiceImpl(),
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Huge',
 				content: ContentFormat.html,
@@ -540,7 +541,7 @@ describe('get-page', () => {
 		expect(text).toContain('  Reason: content-truncated');
 		expect(text).toContain('  Returned bytes: 75000');
 		expect(text).toContain('  Item noun: HTML');
-		expect(text).toContain('  Tool name: get-page');
+		expect(text).toContain('  Tool name: get-page-content');
 		expect(text).toContain('  Sections:\n  - 0 (Lead)\n  - 1 (Heading)');
 	});
 
@@ -565,7 +566,7 @@ describe('get-page', () => {
 			sections: { list, listInSource: vi.fn() },
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{ title: 'Big', content: ContentFormat.source, metadata: false, section: 1 },
 			ctx,
 		);
@@ -592,7 +593,7 @@ describe('get-page', () => {
 			sections: { list, listInSource: vi.fn() },
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{ title: 'Big', content: ContentFormat.source, metadata: false, section: 1 },
 			ctx,
 		);
@@ -622,7 +623,7 @@ describe('get-page', () => {
 			sections: { list, listInSource: vi.fn() },
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{ title: 'Big', content: ContentFormat.source, metadata: false, section: 0 },
 			ctx,
 		);
@@ -643,7 +644,7 @@ describe('get-page', () => {
 		});
 		const ctx = contextOn(mock);
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{ title: 'Test Page', content: ContentFormat.source, metadata: false, section: 1 },
 			ctx,
 		);
@@ -675,7 +676,7 @@ describe('get-page', () => {
 			wikiProbe: probeReporting({ server: 'https://public.example', articlepath: '/wiki' }),
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{ title: 'Test Page', content: ContentFormat.html, metadata: false },
 			ctx,
 		);
@@ -702,7 +703,7 @@ describe('get-page', () => {
 			sections: new SectionServiceImpl(),
 		});
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{
 				title: 'Test Page',
 				content: ContentFormat.html,
@@ -718,7 +719,7 @@ describe('get-page', () => {
 	});
 });
 
-describe('get-page outline-first', () => {
+describe('get-page-content outline-first', () => {
 	function bigPage(size: number) {
 		return wikiHolding({
 			page: {
@@ -744,7 +745,10 @@ describe('get-page outline-first', () => {
 	it('returns the outline instead of the body for an oversized whole-page read', async () => {
 		const ctx = contextOn(bigPage(50000), { sections: new SectionServiceImpl() });
 		const text = assertStructuredSuccess(
-			await getPage.handle({ title: 'Big', content: ContentFormat.source, metadata: false }, ctx),
+			await getPageContent.handle(
+				{ title: 'Big', content: ContentFormat.source, metadata: false },
+				ctx,
+			),
 		);
 		expect(text).not.toContain('Source:');
 		expect(text).toContain('Reason: content-omitted');
@@ -755,7 +759,7 @@ describe('get-page outline-first', () => {
 	it('full=true returns the body', async () => {
 		const ctx = contextOn(bigPage(50000), { sections: new SectionServiceImpl() });
 		const text = assertStructuredSuccess(
-			await getPage.handle(
+			await getPageContent.handle(
 				{ title: 'Big', content: ContentFormat.source, metadata: false, full: true },
 				ctx,
 			),
@@ -767,7 +771,10 @@ describe('get-page outline-first', () => {
 	it('content=outline always returns only the outline', async () => {
 		const ctx = contextOn(bigPage(50000), { sections: new SectionServiceImpl() });
 		const text = assertStructuredSuccess(
-			await getPage.handle({ title: 'Big', content: ContentFormat.outline, metadata: false }, ctx),
+			await getPageContent.handle(
+				{ title: 'Big', content: ContentFormat.outline, metadata: false },
+				ctx,
+			),
 		);
 		expect(text).toContain('Sections:');
 		expect(text).not.toContain('Source:');
@@ -777,7 +784,7 @@ describe('get-page outline-first', () => {
 	it('accepts a heading name for section', async () => {
 		const mock = bigPage(50000);
 		const ctx = contextOn(mock, { sections: new SectionServiceImpl() });
-		await getPage.handle(
+		await getPageContent.handle(
 			{ title: 'Big', content: ContentFormat.source, metadata: false, section: 'history' },
 			ctx,
 		);
@@ -801,7 +808,7 @@ describe('get-page outline-first', () => {
 		});
 		const ctx = fakeContext({ mwn: async () => mock as never });
 
-		const result = await getPage.handle(
+		const result = await getPageContent.handle(
 			{ title: 'Test Page', content: ContentFormat.source, metadata: false, full: true },
 			ctx,
 		);
@@ -809,5 +816,34 @@ describe('get-page outline-first', () => {
 		const payload = result.structuredContent as { contentSha256?: string; contentBytes?: number };
 		expect(payload.contentSha256).toBe(hashText('Hello world').sha256);
 		expect(payload.contentBytes).toBe(11);
+	});
+});
+
+describe('get-page compatibility alias', () => {
+	it('stays registered under the upstream name and delegates to get-page-content', async () => {
+		const mock = wikiHolding({
+			page: {
+				pageid: 1,
+				title: 'Test Page',
+				revisions: [
+					{
+						revid: 42,
+						timestamp: '2026-01-01T00:00:00Z',
+						contentmodel: 'wikitext',
+						content: 'Hello world',
+					},
+				],
+			},
+		});
+		const ctx = contextOn(mock);
+
+		expect(getPage.name).toBe('get-page');
+		expect(getPage.description).toContain('get-page-content');
+		const result = await getPage.handle(
+			{ title: 'Test Page', content: ContentFormat.source, metadata: false },
+			ctx,
+		);
+		const text = assertStructuredSuccess(result);
+		expect(text).toContain('Source: Hello world');
 	});
 });

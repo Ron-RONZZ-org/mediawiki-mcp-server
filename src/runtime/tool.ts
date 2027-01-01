@@ -48,6 +48,14 @@ export interface Tool<TSchema extends ZodRawShape, TCtx extends SharedContext = 
 	 */
 	readonly wikiScoped?: TCtx extends ToolContext ? true : false;
 	/**
+	 * Whether the tool changes the wiki itself, for the write gate
+	 * (isWriteTool in wikiCapability.ts). Defaults to `!annotations.readOnlyHint`.
+	 * A tool that reads the wiki but writes only the server's local filesystem
+	 * sets this to `false`: its `readOnlyHint` is honest for the client, yet a
+	 * wiki configured `readOnly: true` still serves it.
+	 */
+	readonly writesWiki?: TCtx extends ToolContext ? boolean : false;
+	/**
 	 * When the tool is offered in tools/list, on top of the gates every tool
 	 * shares (read-only wikis, extension packs). Omitted for a tool always offered.
 	 */

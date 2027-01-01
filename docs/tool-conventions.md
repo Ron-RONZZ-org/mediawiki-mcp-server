@@ -21,7 +21,7 @@ This codebase follows **one job per tool** (separate `create-page`, `update-page
 
 #### Tool names
 
-Tool names are verb-noun kebab-case (`get-page`, `create-page`, `list-wikis`). The identity-introspection tool is named `whoami` as a deliberate exception: it is a widely recognised idiom for "who is the current authenticated principal," and it answers a question about the session rather than fetching a named resource. Do not rename it to `get-*` for consistency.
+Tool names are verb-noun kebab-case (`get-page-content`, `create-page`, `list-wikis`). The identity-introspection tool is named `whoami` as a deliberate exception: it is a widely recognised idiom for "who is the current authenticated principal," and it answers a question about the session rather than fetching a named resource. Do not rename it to `get-*` for consistency.
 
 #### Pack ids name a domain, never a MediaWiki extension
 
@@ -44,7 +44,7 @@ Write tool descriptions in **third-person descriptive voice**. Start with a verb
 - Do: `"Returns a wiki page."` / `"Renders wikitext through the live wiki without saving."`
 - Don't: `"This tool returns a wiki page."` (tautological preamble)
 - Don't: `"You should use this tool when..."` (instructs the model in second person)
-- Don't: `"Gets a page"` when the tool name already says `get-page` (tautology — add nothing)
+- Don't: `"Gets a page"` when the tool name already says `get-page-content` (tautology — add nothing)
 
 Third-person descriptive voice avoids point-of-view inconsistencies that degrade tool discovery. The description is injected into the system prompt; it should read as a capability statement, not a prompt fragment.
 
@@ -78,7 +78,7 @@ Do not restate this in prose. Prose is for context the schema cannot express.
 
 #### Quoting code, params, and enum values
 
-- **Tool names** appear bare in prose (`get-page`, not in backticks).
+- **Tool names** appear bare in prose (`get-page-content`, not in backticks).
 - **Parameter names alone** appear bare (e.g., "paginate with continueFrom"). Use backticks only when the bare form would collide with an English word (e.g., the `wiki` parameter in `oauth-logout`).
 - **Parameter assignments** are bare for primitive RHS (`section=N`, `metadata=true`) and use single quotes for enum string values (`operation='append'`, `operation='find-replace'`).
 - **Wiki syntax and code identifiers** use backticks: `[[Category:Person]]`, `_pageData`, `bucket("exchange")`, `MCP_CONTENT_MAX_BYTES`.
@@ -102,9 +102,9 @@ When two tools in the set overlap, each description should explicitly say when t
 
 Examples applicable to this server:
 
-- `get-page` vs `get-pages`: single vs. batch.
+- `get-page-content` vs `get-pages`: single vs. batch.
 - `search-page` vs `search-page-by-prefix`: full-text vs. title-prefix.
-- `get-revision` vs `get-page` with `metadata=true`: specific historical revision vs. latest with metadata.
+- `get-revision` vs `get-page-content` with `metadata=true`: specific historical revision vs. latest with metadata.
 - `compare-pages` vs. fetching two sources and diffing client-side.
 
 #### Don't instruct the model imperatively
@@ -153,11 +153,11 @@ Tools that return variable-size result sets or content bodies have a per-call ca
 
 Each `sections` entry carries the number that addresses it, as `"3 (History)"`. That number is the section's own `index` from the API, never its position in the list: a transcluded heading occupies a position but no `section=` value addresses it, so numbering by position sends a caller to a different section than the one it read. Transcluded headings are left out of the list for the same reason.
 
-Where the narrowing a parameter offers is exhausted — the call already names the single item the response can be narrowed to, so naming it again returns the same response — no action remains, and the `remedyHint` says so instead. `get-page` truncating a `section=N` read names that section's own subsections, the only narrower target it has; where the section has none, the remedy says no narrower read exists rather than pointing back at the call that just truncated.
+Where the narrowing a parameter offers is exhausted — the call already names the single item the response can be narrowed to, so naming it again returns the same response — no action remains, and the `remedyHint` says so instead. `get-page-content` truncating a `section=N` read names that section's own subsections, the only narrower target it has; where the section has none, the remedy says no narrower read exists rather than pointing back at the call that just truncated.
 
 Descriptions state the default cap with a "by default" qualifier (e.g., "truncated at 75000 bytes by default"). The qualifier is load-bearing because operators can override `DEFAULT_CONTENT_MAX_BYTES` via `MCP_CONTENT_MAX_BYTES`; without it, descriptions misrepresent customised deployments. If continuation is supported, descriptions reference the continuation parameter by name so the LLM can pick the right parameter without inspecting the schema.
 
-The byte budget for content bodies is centrally resolved via `contentMaxBytes()` in `src/results/truncation.ts` — it reads the `MCP_CONTENT_MAX_BYTES` environment variable and falls back to `DEFAULT_CONTENT_MAX_BYTES` (75000). Tools do not invent their own limits. A cut body is a byte-exact prefix of the whole: the cut moves back to a character boundary rather than splitting a multi-byte character, because a caller may write the returned text back to the wiki and it must carry nothing the page did not. Section-aware tools (`get-page`, `get-pages`) include a section list in the marker so the caller can navigate without a follow-up "list sections" call.
+The byte budget for content bodies is centrally resolved via `contentMaxBytes()` in `src/results/truncation.ts` — it reads the `MCP_CONTENT_MAX_BYTES` environment variable and falls back to `DEFAULT_CONTENT_MAX_BYTES` (75000). Tools do not invent their own limits. A cut body is a byte-exact prefix of the whole: the cut moves back to a character boundary rather than splitting a multi-byte character, because a caller may write the returned text back to the wiki and it must carry nothing the page did not. Section-aware tools (`get-page-content`, `get-pages`) include a section list in the marker so the caller can navigate without a follow-up "list sections" call.
 
 The budget is per response, not per body, and it bounds the content bodies rather than the whole payload: the metadata around them is small and fixed, and counting it would make the number depend on how many fields a tool happens to return. A tool returning one body caps that body. A tool returning a sequence of bodies (`get-pages`) spends the one budget across them, keeping whole items in the order asked for and naming the items past the point where it runs out, because a cut body in a batch is neither usable nor worth its bytes. Row listings (`cargo-query`, `smw-query`, `bucket-query`) spend it the same way on whole rows, measured as JSON; a row that alone exceeds the budget is left out, and the marker names how to narrow it or skip it. `get-file-data` is the exception the rule needs stating against: binary cannot be truncated, so it sets its own `MCP_FILE_DATA_MAX_BYTES` and makes over-cap a hard error.
 
@@ -193,6 +193,7 @@ Semantics (from the MCP 2025-11-25 spec):
 - Write tools that only add (create, append, upload-new): `readOnlyHint: false`, `destructiveHint: false`.
 - If idempotency depends on which parameters a call uses (an `update-page` full-page replace is idempotent; `operation='append'` is not), declare the weakest case: `idempotentHint: false`.
 - If the tool does not make network calls and only mutates server-local state (e.g. `add-wiki` / `remove-wiki` editing the wiki registry), `openWorldHint: false`.
+- A wiki-scoped tool that reads the wiki but writes only server-local files (e.g. `export-page-to-file`): `readOnlyHint: false` (honest — it writes files), `destructiveHint: false` when it never overwrites, `idempotentHint: true` when names carry the revision so a repeat yields the same bytes, `openWorldHint: true`, and `writesWiki: false` in the descriptor. `writesWiki` defaults to `!readOnlyHint`; setting it to `false` keeps the tool out of the wiki write gate (served on `readOnly: true` wikis, no hosted-OAuth write sign-in).
 
 #### Tool titles
 
@@ -235,7 +236,7 @@ Do not interchange these.
 Each tool error returns as a single text block shaped `category: message`, with `isError: true`. The category lets an LLM caller pattern-match the failure class (see "Error categories" below for the full set); the message carries the detail. Tool descriptions name the *conditions* a tool can fail on (e.g. "if the page does not exist"), never the category — the taxonomy lives only in this section.
 
 - **`badtags`** — the configured change tag is either unregistered or not applicable to this action. Surfaces from write tools when the wiki's `tags` config is misset. Category: `invalid_input`.
-- **`missingtitle`** — the target page does not exist. Surfaces from `get-page`, `update-page`, `compare-pages`, `get-page-history`. Category: `not_found`.
+- **`missingtitle`** — the target page does not exist. Surfaces from `get-page-content`, `update-page`, `compare-pages`, `get-page-history`. Category: `not_found`.
 - **`nosuchrevid`** — the requested revision ID does not exist. Surfaces from `get-revision`, `compare-pages`. Category: `not_found`.
 
 Example phrasing: `"Returns a wiki page. If the title does not exist, an error is returned."` — not `"...a missingtitle error is returned."`
@@ -270,9 +271,10 @@ upstream_failure: Failed to create page: The wiki is currently in read-only mode
 
 When writing or updating a tool in these pairs, each side's description should explicitly say when to use it vs. the other:
 
-- **`get-page` vs `get-pages`** — single page (supports full content formats including HTML) vs. batch (up to 50 pages, source or none).
+- **`get-page-content` vs `get-pages`** — single page (supports full content formats including HTML) vs. batch (up to 50 pages, source or none).
+- **`get-page-content` vs `export-page-to-file`** — inline read (outline-first above the page-outline threshold, truncated at the byte budget) vs. the whole page written to files in a content root (never truncated, returns paths, sizes and SHA-256 digests plus the page metadata instead of the body; `get-page-content` for a small page or one section).
 - **`search-page` vs `search-page-by-prefix`** — full-text content search vs. title-prefix search.
-- **`get-revision` vs `get-page` with `metadata=true`** — fetch a specific historical revision vs. fetch the latest revision with metadata attached.
+- **`get-revision` vs `get-page-content` with `metadata=true`** — fetch a specific historical revision vs. fetch the latest revision with metadata attached.
 - **`compare-pages` vs. client-side diff** — `compare-pages` computes the diff server-side and returns a compact text diff; prefer it over fetching both sources and diffing locally.
 - **`upload-file` vs `update-file`** — create a new file (rejects if the title already exists) vs. upload a new revision of an existing file (rejects if the title does not exist).
 - **`upload-file-from-url` vs `update-file-from-url`** — same pairing for URL-source uploads.

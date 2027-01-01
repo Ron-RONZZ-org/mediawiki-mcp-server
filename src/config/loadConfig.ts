@@ -86,6 +86,12 @@ export interface WikiConfig {
 	 */
 	readOnly?: boolean;
 	/**
+	 * Short site label used in export-page-to-file file names
+	 * (`<title>-<revision>-<siteLabel>-OUTLINE.wiki`). Defaults to the wiki's
+	 * key in the `wikis` map when unset.
+	 */
+	siteLabel?: string | null;
+	/**
 	 * Change tag(s) applied to every write action made through this MCP
 	 * server. The tag(s) must be registered and active on the wiki (see
 	 * Special:Tags on the target wiki). If the tag is not applicable to
@@ -374,6 +380,13 @@ function resolveWiki(raw: unknown, wikiKey: string, env: NodeJS.ProcessEnv): Wik
 	}
 	if (resolved.readOnly !== undefined && typeof resolved.readOnly !== 'boolean') {
 		throw new Error(`Config error: wikis.${wikiKey}.readOnly must be a boolean`);
+	}
+	if (
+		resolved.siteLabel !== undefined &&
+		resolved.siteLabel !== null &&
+		typeof resolved.siteLabel !== 'string'
+	) {
+		throw new Error(`Config error: wikis.${wikiKey}.siteLabel must be a string`);
 	}
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- post-JSON.parse boundary; ajv-validated WikiConfig parsing is a separate follow-up
 	return resolved as unknown as WikiConfig;

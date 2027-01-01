@@ -7,7 +7,9 @@ import {
 	hashText,
 	readContentPath,
 	resolveContentField,
+	resolveContentOutputDir,
 	resolveRequiredText,
+	writeContentPath,
 } from '../../src/services/contentSource.ts';
 
 let root: string;
@@ -152,5 +154,145 @@ describe('resolveContentField', () => {
 
 	it('refuses both content and sourcePath', () => {
 		expect(resolveContentField('inline', '/tmp/x').ok).toBe(false);
+	});
+});
+
+describe('resolveContentOutputDir', () => {
+	it('resolves a directory under an allowed root that does not exist yet', () => {
+		const result = resolveContentOutputDir(path.join(root, 'session-1'), [root]);
+
+		expect(result).toEqual({ ok: true, dir: path.join(fs.realpathSync(root), 'session-1') });
+	});
+
+	it('refuses a relative directory', () => {
+		const result = resolveContentOutputDir('session-1', [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('path');
+		expect(result.message).toContain('absolute');
+	});
+
+	it('refuses a directory outside every allowed root', () => {
+		const result = resolveContentOutputDir(path.join(outside, 'session-1'), [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('path');
+		expect(result.message).toContain('outside the allowed content roots');
+	});
+
+	it('refuses a symlinked directory that escapes its root', () => {
+		const link = path.join(root, 'escape');
+		fs.symlinkSync(outside, link);
+
+		const result = resolveContentOutputDir(path.join(link, 'session-1'), [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('path');
+	});
+
+	it('refuses a path that exists as a regular file', () => {
+		const file = path.join(root, 'not-a-dir');
+		fs.writeFileSync(file, 'x');
+
+		const result = resolveContentOutputDir(file, [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('path');
+		expect(result.message).toContain('not a directory');
+	});
+});
+
+describe('writeContentPath', () => {
+	it('writes a UTF-8 file with its byte count and SHA-256, creating parent directories', () => {
+		const target = path.join(root, 'session-1', 'nested', 'page.wiki');
+
+		const result = writeContentPath(target, '== History ==\n', [root]);
+
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.file.path).toBe(target);
+		expect(result.file.bytes).toBe(hashText('== History ==\n').bytes);
+		expect(result.file.sha256).toBe(hashText('== History ==\n').sha256);
+		expect(fs.readFileSync(target, 'utf8')).toBe('== History ==\n');
+	});
+
+	it('accepts an existing file that already holds the same bytes', () => {
+		const target = path.join(root, 'page.wiki');
+		fs.writeFileSync(target, 'same');
+
+		const result = writeContentPath(target, 'same', [root]);
+
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.file.path).toBe(target);
+	});
+
+	it('refuses to overwrite a file that holds different bytes', () => {
+		const target = path.join(root, 'page.wiki');
+		fs.writeFileSync(target, 'old contents');
+
+		const result = writeContentPath(target, 'new contents', [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('exists');
+		expect(result.message).toContain('different content');
+		expect(fs.readFileSync(target, 'utf8')).toBe('old contents');
+	});
+
+	it('refuses a relative path', () => {
+		const result = writeContentPath('page.wiki', 'x', [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('path');
+		expect(result.message).toContain('absolute');
+	});
+
+	it('refuses a path outside every allowed root', () => {
+		const result = writeContentPath(path.join(outside, 'page.wiki'), 'x', [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('path');
+		expect(fs.existsSync(path.join(outside, 'page.wiki'))).toBe(false);
+	});
+
+	it('refuses a symlinked directory that escapes its root', () => {
+		const link = path.join(root, 'escape');
+		fs.symlinkSync(outside, link);
+
+		const result = writeContentPath(path.join(link, 'page.wiki'), 'x', [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('path');
+		expect(fs.existsSync(path.join(outside, 'page.wiki'))).toBe(false);
+	});
+
+	it('refuses text over the CONTENT_PATH_MAX_BYTES cap and writes nothing', () => {
+		const target = path.join(root, 'big.wiki');
+
+		const result = writeContentPath(target, 'x'.repeat(CONTENT_PATH_MAX_BYTES + 1), [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('size');
+		expect(fs.existsSync(target)).toBe(false);
+	});
+
+	it('refuses a target that is a directory', () => {
+		const target = path.join(root, 'dir.wiki');
+		fs.mkdirSync(target);
+
+		const result = writeContentPath(target, 'x', [root]);
+
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.reason).toBe('exists');
 	});
 });

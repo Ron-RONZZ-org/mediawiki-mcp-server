@@ -16,12 +16,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { contextOn } from '../helpers/fakeContext.ts';
 import { createMockMwn } from '../helpers/mock-mwn.ts';
 import { dispatch } from '../../src/runtime/dispatcher.ts';
-import { getPage } from '../../src/tools/get-page.ts';
+import { getPageContent } from '../../src/tools/get-page-content.ts';
 
 it( 'returns page source', async () => {
 	const mwn = createMockMwn( { request: vi.fn().mockResolvedValue( /* … */ ) } );
 	const ctx = contextOn( mwn );
-	const result = await getPage.handle( { title: 'Foo' /* … */ }, ctx );
+	const result = await getPageContent.handle( { title: 'Foo' /* … */ }, ctx );
 	// assertions
 } );
 
@@ -60,7 +60,7 @@ The one integration test that exercises the built server against a real wiki.
 stock Wikibase Suite — MediaWiki 1.46 + Wikibase, no custom extensions), creates
 a bot password for its admin, starts `dist/index.js` over stdio through the MCP
 client SDK, and drives real `tools/call` round-trips: whoami, create-page →
-get-page, and the Wikibase pack (edit-entity item + property, get-entity,
+get-page-content, and the Wikibase pack (edit-entity item + property, get-entity,
 search-entities, add-statement, setsitelink). It also asserts that the
 LibreScienceTools / WikibaseCitation tools are **not** offered against a stock
 wiki (extension gating works).
@@ -125,7 +125,7 @@ npx @modelcontextprotocol/inspector --cli node dist/index.js \
 # Call a tool
 npx @modelcontextprotocol/inspector --cli node dist/index.js \
   --method tools/call \
-  --tool-name get-page \
+  --tool-name get-page-content \
   --tool-arg 'title=Main Page' \
   --tool-arg 'metadata=true'
 

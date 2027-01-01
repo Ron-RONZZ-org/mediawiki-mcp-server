@@ -1,6 +1,9 @@
 import type { Tool } from '../runtime/tool.ts';
 import { extensionPacks } from './extensions/index.ts';
 
+import { getPageContent } from './get-page-content.ts';
+import { exportPageToFile } from './export-page-to-file.ts';
+// Permanent compatibility alias for the upstream tool name.
 import { getPage } from './get-page.ts';
 import { getPages } from './get-pages.ts';
 import { getPageHistory } from './get-page-history.ts';
@@ -47,6 +50,8 @@ import { oauthLogout } from './oauth-logout.ts';
 // when each tool's handler is wrapped.
 // oxlint-disable-next-line typescript/no-explicit-any
 export const standardTools: Tool<any>[] = [
+	getPageContent,
+	exportPageToFile,
 	getPage,
 	getPages,
 	getPageHistory,
