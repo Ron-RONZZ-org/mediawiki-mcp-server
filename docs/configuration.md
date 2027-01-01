@@ -172,7 +172,9 @@ without re-sending the body. Passing both the inline text and `sourcePath` is re
 inside one of them (created if missing, symlink-resolved before the check), and it writes only
 files whose name it derives from the page title, revision and site label — an existing file is
 accepted only when it already holds the identical bytes. Each exported file is capped at the same
-2 MiB, so any exported file can be passed straight back as a `sourcePath`.
+2 MiB, so any exported file can be passed straight back as a `sourcePath`. Because the roots are
+shared with the client, an exported file is written world-writable (0666) and a directory the
+server creates is made 0777, so the client can edit the draft in place under its own uid.
 
 The allowlist is the **`MCP_CONTENT_ROOTS`** env var — colon-separated absolute paths, default
 `/veramiko` (the shared preview mount). A `sourcePath` must be absolute, resolve (after symlinks)

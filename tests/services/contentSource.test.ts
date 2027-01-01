@@ -218,6 +218,10 @@ describe('writeContentPath', () => {
 		expect(result.file.bytes).toBe(hashText('== History ==\n').bytes);
 		expect(result.file.sha256).toBe(hashText('== History ==\n').sha256);
 		expect(fs.readFileSync(target, 'utf8')).toBe('== History ==\n');
+		// Shared with the client: files are editable in place and a directory this
+		// server creates stays writable by it.
+		expect(fs.statSync(target).mode & 0o777).toBe(0o666);
+		expect(fs.statSync(path.dirname(target)).mode & 0o777).toBe(0o777);
 	});
 
 	it('accepts an existing file that already holds the same bytes', () => {

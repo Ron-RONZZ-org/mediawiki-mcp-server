@@ -257,10 +257,17 @@ export function writeContentPath(
 	if (!dirResult.ok) {
 		return dirResult;
 	}
+	const dirExisted = fs.existsSync(dirResult.dir);
 	let realDir: string;
 	try {
 		fs.mkdirSync(dirResult.dir, { recursive: true });
 		realDir = fs.realpathSync(dirResult.dir);
+		if (!dirExisted) {
+			// The content roots are shared with the client (e.g. /veramiko is
+			// /tmp/veramiko in opencode), so a directory this server creates must
+			// stay writable by it: an exported file is meant to be edited in place.
+			fs.chmodSync(realDir, 0o777);
+		}
 	} catch (error) {
 		return {
 			ok: false,
@@ -284,7 +291,10 @@ export function writeContentPath(
 	}
 	const temp = path.join(realDir, `.${name}.tmp-${process.pid}-${randomUUID()}`);
 	try {
-		fs.writeFileSync(temp, text, { flag: 'wx', mode: 0o644 });
+		fs.writeFileSync(temp, text, { flag: 'wx', mode: 0o666 });
+		// writeFileSync's mode is masked by the process umask; a client editing
+		// the exported file in place needs write access, so set it explicitly.
+		fs.chmodSync(temp, 0o666);
 		try {
 			fs.linkSync(temp, filePath);
 		} catch (error) {
