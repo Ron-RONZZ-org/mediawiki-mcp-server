@@ -599,6 +599,11 @@ export function buildAddToolJsonSchema(
 	const excluded = new Set(EXCLUDED_FIELDS[flowName] ?? []);
 	const kinds = new Set<string>();
 	const clearable = new Set<string>();
+	// Which kinds expose each merged field: a field name shared by several
+	// kinds (label, alias, year, …) is one $defs entry in the tool schema, and
+	// the kinds list in its description is the only per-kind signal a caller
+	// gets before the wiki rejects a field the kind does not accept.
+	const fieldKinds = new Map<string, Set<string>>();
 
 	for (const entry of contracts.values()) {
 		const flow = entry.contract.flows[flowName];
@@ -615,12 +620,42 @@ export function buildAddToolJsonSchema(
 			defs[field] = schema;
 			fieldProps[field] = { $ref: `#/$defs/${field}` };
 		}
-		for (const kind of Object.keys(flowGroup(flow))) {
+		for (const [kind, kindEntry] of Object.entries(flowGroup(flow))) {
 			kinds.add(kind);
+			for (const field of Object.keys(kindEntry.properties ?? {})) {
+				if (excluded.has(field) || fieldProps[field] === undefined) {
+					continue;
+				}
+				let seen = fieldKinds.get(field);
+				if (seen === undefined) {
+					seen = new Set<string>();
+					fieldKinds.set(field, seen);
+				}
+				seen.add(kind);
+			}
 		}
 		for (const field of flow.clearableFields ?? []) {
 			clearable.add(field);
 		}
+	}
+
+	for (const [field, kindSet] of fieldKinds) {
+		if (kindSet.size === 0) {
+			continue;
+		}
+		const schema = defs[field];
+		if (typeof schema !== 'object' || schema === null) {
+			continue;
+		}
+		const description = (schema as { description?: unknown }).description;
+		const kindsNote = `kinds: ${[...kindSet].sort().join(', ')}`;
+		defs[field] = {
+			...(schema as Record<string, unknown>),
+			description:
+				typeof description === 'string' && description !== ''
+					? `${description} (${kindsNote})`
+					: kindsNote,
+		};
 	}
 
 	const properties: Record<string, unknown> = {

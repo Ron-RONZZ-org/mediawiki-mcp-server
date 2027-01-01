@@ -26,6 +26,7 @@ import { getSiteInfo } from './get-site-info.ts';
 import { getCategoryMembers } from './get-category-members.ts';
 import { getLinksHere } from './get-links-here.ts';
 import { listWikis } from './list-wikis.ts';
+import { listUploadDirs } from './list-upload-dirs.ts';
 import { whoami } from './whoami.ts';
 import { createPage } from './create-page.ts';
 import { updatePage } from './update-page.ts';
@@ -74,6 +75,7 @@ export const standardTools: Tool<any>[] = [
 	imageSearch,
 	fetchMedia,
 	listWikis,
+	listUploadDirs,
 	whoami,
 	createPage,
 	updatePage,
