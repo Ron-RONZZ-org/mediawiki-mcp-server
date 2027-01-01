@@ -87,6 +87,7 @@ describe('extensionPacks', () => {
 			'source-add',
 			'source-authority-search',
 			'source-resolve-authors',
+			'source-resolve-person',
 		]);
 	});
 

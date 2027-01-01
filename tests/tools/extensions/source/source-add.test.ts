@@ -453,4 +453,49 @@ describe('source-add', () => {
 			});
 		});
 	});
+
+	it('forwards the batch person-panel arguments (authors and editors)', async () => {
+		const { ctx, submit } = contextWith({
+			source: {
+				editorConfirmationRequired: '1',
+				editorResolution: { names: [] },
+				editorWarnings: [],
+			},
+		});
+
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, {
+				classKey: 'book',
+				title: 'The Hobbit',
+				authorNames: 'Ada Lovelace',
+				authorNameFormat: 'comma',
+				authorDecisions: [{ index: 0, action: 'reuse', qid: 'Q6' }],
+				authorDetails: { '0': { description: 'mathematician' } },
+				authorUpdateExisting: true,
+				editorNames: 'Grace Hopper; Ada Lovelace',
+				editorNameFormat: 'semicolon',
+				editorDecisions: [{ index: 0, action: 'reuse', qid: 'Q61' }],
+				editorUpdateExisting: true,
+			}),
+			ctx,
+		);
+
+		expect(submit.mock.calls[0][1]).toMatchObject({
+			authorNames: 'Ada Lovelace',
+			authorNameFormat: 'comma',
+			authorDecisions: JSON.stringify([{ index: 0, action: 'reuse', qid: 'Q6' }]),
+			authorDetails: JSON.stringify({ '0': { description: 'mathematician' } }),
+			authorUpdateExisting: '1',
+			editorNames: 'Grace Hopper; Ada Lovelace',
+			editorNameFormat: 'semicolon',
+			editorDecisions: JSON.stringify([{ index: 0, action: 'reuse', qid: 'Q61' }]),
+			editorUpdateExisting: '1',
+		});
+		// The editor batch result comes back with the confirmation flag and
+		// nothing was written yet.
+		expect(assertStructuredData(result)).toMatchObject({
+			editorConfirmationRequired: true,
+			editorResolution: { names: [] },
+		});
+	});
 });
