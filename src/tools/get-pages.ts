@@ -11,7 +11,7 @@ import {
 	type TruncatedContent,
 	type TruncationInfo,
 } from '../results/truncation.ts';
-import { toOutlineLines } from '../services/sectionService.ts';
+import { toSectionRefs, type SectionRef } from '../results/sectionRef.ts';
 import { omittedContentTruncation, sectionContentTruncation } from '../services/sectionMarker.ts';
 
 const MAX_TITLES = 50;
@@ -31,7 +31,7 @@ interface PageEntry {
 	contentModel?: string;
 	url?: string;
 	source?: string;
-	sections?: string[];
+	sections?: SectionRef[];
 	truncation?: TruncationInfo;
 }
 
@@ -244,7 +244,7 @@ async function fitToResponseBudget(
 			pages.push({
 				...entry,
 				source: undefined,
-				sections: toOutlineLines(listed, size),
+				sections: toSectionRefs(listed, size),
 				truncation: omittedContentTruncation({
 					entries: listed,
 					totalBytes: size,

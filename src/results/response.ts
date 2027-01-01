@@ -2,13 +2,21 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { ErrorEnvelope } from '../results/schemas.ts';
 import type { ErrorCategory } from '../errors/classifyError.ts';
 import { formatPayload } from './format.ts';
+import { humanizePayload } from './humanForm.ts';
+import { getHumanForm } from '../runtime/requestContext.ts';
 
-export function structuredResult(data: unknown): CallToolResult {
+export function structuredResult(
+	data: unknown,
+	humanForm: boolean = getHumanForm(),
+): CallToolResult {
+	// Under humanForm every structured section outline becomes its legacy
+	// outline lines, in both channels — the shape a pre-structured client saw.
+	const payload = humanForm ? humanizePayload(data) : data;
 	return {
-		content: [{ type: 'text', text: formatPayload(data) }],
+		content: [{ type: 'text', text: formatPayload(payload) }],
 		// structuredContent mirrors the typed payload so the dispatcher can detect
 		// truncation via the `truncation` field without reparsing the rendered text.
-		structuredContent: data,
+		structuredContent: payload,
 	};
 }
 

@@ -129,6 +129,13 @@ export interface Config {
 	 */
 	allowWikiManagement?: boolean;
 	/**
+	 * Server-wide default for the per-call `humanForm` argument: when true,
+	 * tools return the legacy human-readable outline strings instead of
+	 * structured section objects. `MCP_HUMAN_FORM` overrides this key.
+	 * Defaults to false.
+	 */
+	humanForm?: boolean;
+	/**
 	 * Absolute directories from which `upload-file` may read. Merged from
 	 * `config.json` `uploadDirs` and the `MCP_UPLOAD_DIRS` env var. Each entry
 	 * is canonicalised via `fs.realpathSync` at load. Empty → uploads disabled.
@@ -145,6 +152,7 @@ export interface Config {
 
 export const defaultConfig: Config = {
 	defaultWiki: 'en.wikipedia.org',
+	humanForm: false,
 	uploadDirs: [],
 	mediaDirs: [],
 	wikis: {
@@ -410,11 +418,12 @@ export function parseConfig(
 	const defaultWiki = typeof p.defaultWiki === 'string' ? replaceEnvVars(p.defaultWiki, env) : '';
 	const allowWikiManagement =
 		typeof p.allowWikiManagement === 'boolean' ? p.allowWikiManagement : undefined;
+	const humanForm = resolveHumanForm(p.humanForm, env);
 	const uploadDirs = resolveUploadDirs(p.uploadDirs, env, realpath);
 	const mediaDirs = resolveMediaDirs(p.mediaDirs, env, realpath);
 	const rawWikis = p.wikis;
 	if (typeof rawWikis !== 'object' || rawWikis === null || Array.isArray(rawWikis)) {
-		return { defaultWiki, wikis: {}, allowWikiManagement, uploadDirs, mediaDirs };
+		return { defaultWiki, wikis: {}, allowWikiManagement, humanForm, uploadDirs, mediaDirs };
 	}
 	const wikis: Record<string, WikiConfig> = {};
 	for (const [key, rawWiki] of Object.entries(rawWikis)) {
@@ -426,7 +435,34 @@ export function parseConfig(
 	}
 	applyOAuth2ClientIdOverride(wikis, defaultWiki, env);
 	applyOAuth2ClientSecretOverride(wikis, defaultWiki, env);
-	return { defaultWiki, wikis, allowWikiManagement, uploadDirs, mediaDirs };
+	return { defaultWiki, wikis, allowWikiManagement, humanForm, uploadDirs, mediaDirs };
+}
+
+const BOOLEAN_TRUE = new Set(['1', 'true', 'yes', 'on']);
+const BOOLEAN_FALSE = new Set(['0', 'false', 'no', 'off']);
+
+/**
+ * Resolves the server-wide `humanForm` default: the `humanForm` config key,
+ * overridden by the `MCP_HUMAN_FORM` environment variable. A value that is not
+ * a recognised boolean is a config error rather than a silent default.
+ */
+function resolveHumanForm(fromConfig: unknown, env: NodeJS.ProcessEnv): boolean {
+	if (fromConfig !== undefined && typeof fromConfig !== 'boolean') {
+		throw new Error('Config error: humanForm must be a boolean');
+	}
+	let value = fromConfig === true;
+	const envRaw = env.MCP_HUMAN_FORM;
+	if (envRaw !== undefined && envRaw.trim() !== '') {
+		const normalized = envRaw.trim().toLowerCase();
+		if (BOOLEAN_TRUE.has(normalized)) {
+			value = true;
+		} else if (BOOLEAN_FALSE.has(normalized)) {
+			value = false;
+		} else {
+			throw new Error(`Config error: MCP_HUMAN_FORM must be true or false, got "${envRaw}"`);
+		}
+	}
+	return value;
 }
 
 /**
@@ -475,6 +511,7 @@ export function loadConfigFromFile(): Config {
 		}
 		return {
 			...defaultConfig,
+			humanForm: resolveHumanForm(undefined, process.env),
 			uploadDirs: resolveUploadDirs(undefined, process.env, fs.realpathSync),
 			mediaDirs: resolveMediaDirs(undefined, process.env, fs.realpathSync),
 		};

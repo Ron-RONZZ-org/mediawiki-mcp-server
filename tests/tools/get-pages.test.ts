@@ -554,7 +554,10 @@ describe('get-pages', () => {
 			expect(text).toContain('    Total bytes: 1001');
 			expect(text).toContain('    Item noun: wikitext');
 			expect(text).toContain('    Tool name: get-pages');
-			expect(text).toContain('    Sections:\n    - 0 (Lead)\n    - 1 (Overview)');
+			expect(assertStructuredData(result).pages[0].truncation.sections).toEqual([
+				{ section: '0', heading: null, level: 0, editable: true, bytes: null },
+				{ section: '1', heading: 'Overview', level: 2, editable: true, bytes: null },
+			]);
 			// The first body reached the response budget, so the page after it is
 			// named rather than returned.
 			expect(text).not.toContain(`  Source: ${small}`);

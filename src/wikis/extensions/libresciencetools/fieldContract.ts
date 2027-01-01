@@ -7,6 +7,7 @@ import addFormatsPlugin from 'ajv-formats';
 import type { ErrorObject, ValidateFunction } from 'ajv';
 import type { SharedContext, ToolContext } from '../../../runtime/context.ts';
 import { WIKI_ARG_DESCRIPTION } from '../../../runtime/wikiArg.ts';
+import { HUMAN_FORM_ARG_DESCRIPTION } from '../../../results/humanForm.ts';
 import { logger } from '../../../runtime/logger.ts';
 import { errorMessage } from '../../../errors/errorMessage.ts';
 import { resolveItemIdOrLabel } from './fieldValues.ts';
@@ -684,6 +685,7 @@ export function buildAddToolJsonSchema(
 	}
 	if (options.wikiScoped !== false) {
 		properties.wiki = { type: 'string', description: WIKI_ARG_DESCRIPTION };
+		properties.humanForm = { type: 'boolean', description: HUMAN_FORM_ARG_DESCRIPTION };
 	}
 
 	const schema: Record<string, unknown> = {

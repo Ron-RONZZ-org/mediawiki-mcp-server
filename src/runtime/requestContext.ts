@@ -16,6 +16,13 @@ interface RequestContext {
 	runtimeToken?: RuntimeToken;
 	signal?: AbortSignal;
 	deadline?: CallDeadline;
+	/** Set by the dispatcher for the call: legacy outline strings instead of structured sections. */
+	humanForm?: boolean;
+}
+
+/** Whether the current call asked for the legacy human-readable outline strings. */
+export function getHumanForm(): boolean {
+	return runtimeTokenStore.getStore()?.humanForm === true;
 }
 
 export const runtimeTokenStore = new AsyncLocalStorage<RequestContext>();

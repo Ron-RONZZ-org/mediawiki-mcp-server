@@ -34,7 +34,13 @@ describe('buildToolInputSchema', () => {
 	it('adds a wiki field to a wiki-scoped tool', () => {
 		expect(buildToolInputSchema(getPage).shape).toHaveProperty('wiki');
 	});
-	it('leaves a non-wiki-scoped tool schema untouched', () => {
+	it('adds the shared humanForm field to standard tools', () => {
+		expect(buildToolInputSchema(getPage).shape).toHaveProperty('humanForm');
+	});
+	it('leaves a non-wiki-scoped tool without a wiki field', () => {
 		expect(buildToolInputSchema(addWiki).shape).not.toHaveProperty('wiki');
+	});
+	it('leaves the wiki-management tools without a humanForm field', () => {
+		expect(buildToolInputSchema(addWiki).shape).not.toHaveProperty('humanForm');
 	});
 });

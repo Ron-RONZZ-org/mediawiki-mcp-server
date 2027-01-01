@@ -10,6 +10,7 @@ Covers configuration topics beyond the basic `config.json` shape documented in [
 |---|---|
 | `allowWikiManagement` | Enables the `add-wiki` and `remove-wiki` tools. Set to `false` to freeze the list of configured wikis. Default: `true` |
 | `defaultWiki` | The default wiki identifier to use (matches a key in `wikis`) |
+| `humanForm` | Server-wide default for the per-call `humanForm` argument: when `true`, section outlines come back as the legacy human-readable outline lines (`1 (History) — 2.1 KB`) instead of structured section objects. Overridden by the `MCP_HUMAN_FORM` environment variable. Default: `false` |
 | `wikis` | Object containing wiki configurations, keyed by domain/identifier. A key may not begin with `mcp://wikis/` |
 
 ### Per-wiki fields

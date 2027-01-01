@@ -29,6 +29,8 @@ export function pageOutlineThreshold(): number {
 	return parsed;
 }
 
+import type { SectionRef } from './sectionRef.ts';
+
 export type TruncationInfo =
 	| {
 			reason: 'more-available';
@@ -50,7 +52,7 @@ export type TruncationInfo =
 			totalBytes: number;
 			itemNoun: string;
 			toolName: string;
-			sections?: string[];
+			sections?: SectionRef[];
 			remedyHint: string;
 	  }
 	| {
@@ -58,7 +60,7 @@ export type TruncationInfo =
 			totalBytes: number;
 			itemNoun: string;
 			toolName: string;
-			sections?: string[];
+			sections?: SectionRef[];
 			remedyHint: string;
 	  };
 
