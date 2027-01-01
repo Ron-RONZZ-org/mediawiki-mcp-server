@@ -78,7 +78,11 @@ describe('extensionPacks', () => {
 
 	it('exposes the content pack tools', () => {
 		const pack = extensionPacks.find((p) => p.id === 'content');
-		expect(pack?.tools.map((t) => t.name)).toEqual(['content-add', 'content-get-embed']);
+		expect(pack?.tools.map((t) => t.name)).toEqual([
+			'content-add',
+			'content-get-embed',
+			'content-lint',
+		]);
 	});
 
 	it('exposes the source pack tools', () => {

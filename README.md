@@ -136,6 +136,7 @@ The Add\* forms of the [LibreScienceTools](https://librescience.org) (formerly E
 |---|---|
 | `content-add` | Create or update a quotation, math or code-snippet item through the wiki's own service (`action=addspecialcontent`), including the quotation `translations` and the math notes (`preNote` renders above the expression, `note` below). A create the duplication guard flags returns the existing item it collides with (`confirmDuplicate` forces the create); a lost response is verified by label. Requires the `edit` right. |
 | `content-get-embed` | Render a LibreScienceTools item through the embed API (the Special:Embed renderer). |
+| `content-lint` | Content lint (theme-fragile inline styles, `!important`, unbalanced math) for a page, revision or wikitext draft (`action=wbcontentlint`). |
 
 **`source` pack — citable works and authority lookup**
 
