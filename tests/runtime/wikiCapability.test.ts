@@ -222,6 +222,8 @@ describe('WRITE_TOOL_NAMES', () => {
 		expect([...WRITE_TOOL_NAMES].sort()).toEqual(
 			[
 				'animation-create',
+				'animation-test-remove',
+				'animation-test-set',
 				'animation-update',
 				'create-page',
 				'delete-page',
