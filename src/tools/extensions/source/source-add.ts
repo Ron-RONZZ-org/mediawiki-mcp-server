@@ -86,6 +86,51 @@ const inputSchema = {
 		.describe(
 			'When true, the person details supplied for an existing (reuse) author update that Person as well, in the same call.',
 		),
+	editorNames: z
+		.string()
+		.max(2000)
+		.optional()
+		.describe(
+			'Paste the full editor list as one string (the Special:AddSource "Editor(s)" panel; book and book-excerpt only). The wiki parses it, resolves every name against local Person/collective items, and returns the batch result when editorDecisions is omitted. Same syntax as authorNames (commas, family-first semicolons, ORG: prefix for a collective). Every name must be confirmed explicitly.',
+		),
+	editorNameFormat: z
+		.enum(['auto', 'comma', 'semicolon', 'single'])
+		.optional()
+		.describe('How to parse editorNames. Default auto.'),
+	editorDecisions: z
+		.array(
+			z.object({
+				index: z.number().int().min(0).describe('The zero-based editorNames row index.'),
+				action: z
+					.enum(['reuse', 'create', 'update', 'skip'])
+					.describe(
+						'reuse an existing Person (qid), create a new Person (person details), update an existing Person (qid + person details), or skip the name.',
+					),
+				qid: z.string().regex(ITEM_ID, 'An item ID, such as Q42').optional(),
+				person: z
+					.record(z.string(), z.unknown())
+					.optional()
+					.describe(
+						'Person fields for create/update: givenName, familyName, description, dateOfBirth, dateOfDeath, orcid, viafId, isni, wikidataId, openalexAuthorId, officialWebsite. On update a blank/absent field keeps the existing value.',
+					),
+			}),
+		)
+		.optional()
+		.describe(
+			'Explicit per-name editor decisions. When omitted, the call returns the batch resolution with editorConfirmationRequired=1 and writes NOTHING; call the tool again with decisions to create/reuse the Persons and the Source in one write.',
+		),
+	editorDetails: z
+		.record(z.string(), z.record(z.string(), z.unknown()))
+		.optional()
+		.describe(
+			'Person fields keyed by editor index (as a string) or original name; merged into the matching editorDecisions entry.',
+		),
+	editorUpdateExisting: z
+		.boolean()
+		.optional()
+		.describe(
+			'When true, the person details supplied for an existing (reuse) editor update that Person as well, in the same call.',
+		),
 	qid: z
 		.string()
 		.regex(ITEM_ID, 'An item ID, such as Q96')
@@ -115,6 +160,11 @@ const CONTROL_FIELDS = [
 	'authorDecisions',
 	'authorDetails',
 	'authorUpdateExisting',
+	'editorNames',
+	'editorNameFormat',
+	'editorDecisions',
+	'editorDetails',
+	'editorUpdateExisting',
 	'qid',
 	'confirmDuplicate',
 	'collisionAction',
@@ -124,7 +174,7 @@ const CONTROL_FIELDS = [
 export const sourceAdd: Tool<typeof inputSchema> = {
 	name: 'source-add',
 	description:
-		"Creates or updates a citable work item on a wiki with the LibreScienceTools extension, mirroring the Special:AddSource flow, and returns the item ID and latest revision. Requires the edit right. The item is classified under the classKey's class and carries the class's fields as statements — authors as attributed to statements (item IDs), publisher and journal as item values, year on the date property at year precision, duration as whole seconds.\n\nThe item is created by the wiki's own AddSource service (action=addsource), so validation, statement building and the classic Source: page + sitelink are identical to the form. `abstract` (scholarly-article) and `bookSummary` (book) are page prose: they become the `== Abstract ==` / `== Summary ==` section of the created Source: page, not item statements (the form's systematic content step). a class that does not expose a field rejects it, and the child classes require a parent of the right class. A book-excerpt with blank year or authors copies them from the parent book. A create that matches an existing item (the same authority id or URL, or a highly similar class-filtered label) is refused by the wiki's duplication guard, which returns the existing item instead of creating — cite or update that item, or set confirmDuplicate to force the create. A create whose label exactly matches an item whose sitelink points at another page returns a collision instead: choose collisionAction=reuse|delete|duplicate. When the wiki's response is lost and no item comes back, the tool checks whether an item with the submitted title exists and reports the outcome before you retry.\n\nAuthor names: pass authorNames (a pasted author list) without authorDecisions and the tool returns the batch resolution (parsed names + every local Person candidate) with authorConfirmationRequired=1 and writes NOTHING. Confirm each name and call the tool again with authorDecisions (and optional authorDetails) to create/reuse/update the Person items and the Source in one write. A match is never auto-accepted — common names such as John Smith are ambiguous. authorDetails supplies Person fields keyed by index or original name; authorUpdateExisting=true also updates the details of reused Persons. A group-of-humans author whose label is a person-name list is rejected unless it is declared explicitly as a collective with ORG:.\n\nAccess file: pass accessFile (filepath + internal/license) and the tool attaches ONE file as the source access file. The bytes are uploaded through the wiki's action=accessupload (the file is named from the source label, the File: page text and the internal-use marker are written server-side), then the access-file item and the has access file statement are attached in a follow-up call. Internal use is the default and records \"All rights reserved\"; a public file requires a licence Q-id. The attach is idempotent (alreadyLinked) and never touches the other access entries; if the upload succeeds but the attach fails the result is marked partial with the File: title — report it, do not retry blindly. Get filepath from list_chat_files for a user-supplied attachment.\n\nSet qid to update an existing item instead: statements on the fields you provide are replaced, blank fields keep the existing statements, and the class is never changed. For the field table, property IDs and a ready-to-submit example, call entity-describe-type first. Cite the created item on pages with {{#cite:Qxx}} (see the wiki's Help:Contributing/citations).",
+		"Creates or updates a citable work item on a wiki with the LibreScienceTools extension, mirroring the Special:AddSource flow, and returns the item ID and latest revision. Requires the edit right. The item is classified under the classKey's class and carries the class's fields as statements — authors as attributed to statements (item IDs), publisher and journal as item values, year on the date property at year precision, duration as whole seconds.\n\nThe item is created by the wiki's own AddSource service (action=addsource), so validation, statement building and the classic Source: page + sitelink are identical to the form. `abstract` is a monolingual-text STATEMENT, one claim per language (scholarly-article, conference-paper and book-excerpt): pass a string (stored in the source language, else labelLanguage) or an array of {language, text} rows; the Source: page renders it through the abstract parser function. `bookSummary` (book) is still page prose — the `== Summary ==` section of the created Source: page (the form's systematic content step). a class that does not expose a field rejects it, and the child classes require a parent of the right class. A book-excerpt with blank year or authors copies them from the parent book. A create that matches an existing item (the same authority id or URL, or a highly similar class-filtered label) is refused by the wiki's duplication guard, which returns the existing item instead of creating — cite or update that item, or set confirmDuplicate to force the create. A create whose label exactly matches an item whose sitelink points at another page returns a collision instead: choose collisionAction=reuse|delete|duplicate. When the wiki's response is lost and no item comes back, the tool checks whether an item with the submitted title exists and reports the outcome before you retry.\n\nAuthor names: pass authorNames (a pasted author list) without authorDecisions and the tool returns the batch resolution (parsed names + every local Person candidate) with authorConfirmationRequired=1 and writes NOTHING. Confirm each name and call the tool again with authorDecisions (and optional authorDetails) to create/reuse/update the Person items and the Source in one write. A match is never auto-accepted — common names such as John Smith are ambiguous. authorDetails supplies Person fields keyed by index or original name; authorUpdateExisting=true also updates the details of reused Persons. A group-of-humans author whose label is a person-name list is rejected unless it is declared explicitly as a collective with ORG:.\n\nEditor names: the same batch flow with editorNames / editorDecisions / editorDetails / editorUpdateExisting (a second person panel writing the `editors` field of book and book-excerpt); use source-resolve-person to get the candidates.\n\nAccess file: pass accessFile (filepath + internal/license) and the tool attaches ONE file as the source access file. The bytes are uploaded through the wiki's action=accessupload (the file is named from the source label, the File: page text and the internal-use marker are written server-side), then the access-file item and the has access file statement are attached in a follow-up call. Internal use is the default and records \"All rights reserved\"; a public file requires a licence Q-id. The attach is idempotent (alreadyLinked) and never touches the other access entries; if the upload succeeds but the attach fails the result is marked partial with the File: title — report it, do not retry blindly. Get filepath from list_chat_files for a user-supplied attachment.\n\nSet qid to update an existing item instead: statements on the fields you provide are replaced, blank fields keep the existing statements, and the class is never changed. For the field table, property IDs and a ready-to-submit example, call entity-describe-type first. Cite the created item on pages with {{#cite:Qxx}} (see the wiki's Help:Contributing/citations).",
 	inputSchema,
 	jsonSchema: () =>
 		buildAddToolJsonSchema('citation-source', inputSchema, { kindField: 'classKey' }),
@@ -213,6 +263,34 @@ export const sourceAdd: Tool<typeof inputSchema> = {
 			params.summary = args.comment;
 		}
 
+		// The person-panel arguments are control fields (not contract
+		// fields), so prepareContractFields excludes them: forward them here
+		// or the batch author/editor resolution never reaches the wiki.
+		for (const prefix of ['author', 'editor'] as const) {
+			const names = prefix === 'author' ? args.authorNames : args.editorNames;
+			if (names === undefined || names === '') {
+				continue;
+			}
+			params[`${prefix}Names`] = names;
+			const format = prefix === 'author' ? args.authorNameFormat : args.editorNameFormat;
+			if (format !== undefined) {
+				params[`${prefix}NameFormat`] = format;
+			}
+			const decisions = prefix === 'author' ? args.authorDecisions : args.editorDecisions;
+			if (decisions !== undefined) {
+				params[`${prefix}Decisions`] = JSON.stringify(decisions);
+			}
+			const details = prefix === 'author' ? args.authorDetails : args.editorDetails;
+			if (details !== undefined) {
+				params[`${prefix}Details`] = JSON.stringify(details);
+			}
+			const updateExisting =
+				prefix === 'author' ? args.authorUpdateExisting : args.editorUpdateExisting;
+			if (updateExisting === true) {
+				params[`${prefix}UpdateExisting`] = '1';
+			}
+		}
+
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- action=addsource response shape; trusted at this boundary
 		const response = (await ctx.edit.submit(mwn, params)) as {
 			source?: {
@@ -235,6 +313,16 @@ export const sourceAdd: Tool<typeof inputSchema> = {
 				authorConfirmationRequired?: boolean | string;
 				authorResolution?: unknown;
 				authorWarnings?: unknown[];
+				editorConfirmationRequired?: boolean | string;
+				editorResolution?: unknown;
+				editorWarnings?: unknown[];
+				editors?: {
+					ids?: string[];
+					created?: string[];
+					reused?: string[];
+					updated?: string[];
+					warnings?: string[];
+				};
 				authors?: {
 					ids?: string[];
 					created?: string[];
@@ -258,6 +346,16 @@ export const sourceAdd: Tool<typeof inputSchema> = {
 					authorConfirmationRequired: true,
 					authorResolution: source.authorResolution,
 					authorWarnings: source.authorWarnings,
+				});
+			}
+			if (
+				source?.editorConfirmationRequired === true ||
+				source?.editorConfirmationRequired === '1'
+			) {
+				return ctx.format.ok({
+					editorConfirmationRequired: true,
+					editorResolution: source.editorResolution,
+					editorWarnings: source.editorWarnings,
 				});
 			}
 			// The wiki answered without creating: a duplication-guard refusal
@@ -286,6 +384,7 @@ export const sourceAdd: Tool<typeof inputSchema> = {
 			...(source.updated === true || source.updated === '1' ? { updated: true } : {}),
 			...(typeof source.pageTitle === 'string' ? { pageTitle: source.pageTitle } : {}),
 			...(source.authors !== undefined ? { authors: source.authors } : {}),
+			...(source.editors !== undefined ? { editors: source.editors } : {}),
 		};
 		if (accessFile === undefined) {
 			return ctx.format.ok(result);
