@@ -13,10 +13,30 @@ import type { ToolContext } from '../../../runtime/context.ts';
  * retries a write.
  */
 
+/**
+ * The links block action=addsource returns (LibreScienceTools
+ * Spec\SourceLinkSnippets): the ready-to-paste wikitext for mentioning or
+ * citing a source item, plus its canonical Source: page URL. The mention
+ * keys are absent when the item has no Source: page, and authorYear is
+ * absent when the item has no resolvable author/year (the mention then
+ * falls back to the italic page title).
+ */
+export interface SourceLinkSnippets {
+	qid?: string;
+	sourcePage?: string;
+	mention?: string;
+	mentionPlain?: string;
+	authorYear?: string;
+	cite?: string;
+	pageUrl?: string;
+	itemUrl?: string;
+}
+
 export interface DuplicateHit {
 	duplicateOf: string;
 	duplicateLabel?: string;
 	match?: string;
+	links?: SourceLinkSnippets;
 }
 
 /**
@@ -34,6 +54,7 @@ export function duplicateHitOf(
 				duplicateOf?: string;
 				duplicateLabel?: string;
 				match?: string;
+				links?: SourceLinkSnippets;
 		  }
 		| undefined,
 ): DuplicateHit | undefined {
@@ -51,6 +72,7 @@ export function duplicateHitOf(
 			? { duplicateLabel: result.duplicateLabel }
 			: {}),
 		...(result.match !== undefined && result.match !== '' ? { match: result.match } : {}),
+		...(result.links !== undefined ? { links: result.links } : {}),
 	};
 }
 
@@ -67,6 +89,7 @@ export function duplicateHitResult(ctx: ToolContext, hit: DuplicateHit): CallToo
 		duplicateOf: hit.duplicateOf,
 		...(hit.duplicateLabel !== undefined ? { duplicateLabel: hit.duplicateLabel } : {}),
 		...(hit.match !== undefined ? { match: hit.match } : {}),
+		...(hit.links !== undefined ? { links: hit.links } : {}),
 		note: 'Create refused by the wiki\u2019s duplication guard \u2014 the record matches an existing item. Cite or update that item (duplicateOf), or set confirmDuplicate=true to create this one anyway.',
 	});
 }
@@ -76,6 +99,7 @@ export interface CollisionHit {
 	collisionLabel?: string;
 	currentSitelink?: string | null;
 	targetTitle?: string | null;
+	links?: SourceLinkSnippets;
 }
 
 /**
@@ -92,6 +116,7 @@ export function collisionHitOf(
 				collisionLabel?: string;
 				currentSitelink?: string | null;
 				targetTitle?: string | null;
+				links?: SourceLinkSnippets;
 		  }
 		| undefined,
 ): CollisionHit | undefined {
@@ -110,6 +135,7 @@ export function collisionHitOf(
 			: {}),
 		...(result.currentSitelink !== undefined ? { currentSitelink: result.currentSitelink } : {}),
 		...(result.targetTitle !== undefined ? { targetTitle: result.targetTitle } : {}),
+		...(result.links !== undefined ? { links: result.links } : {}),
 	};
 }
 
@@ -125,6 +151,7 @@ export function collisionHitResult(ctx: ToolContext, hit: CollisionHit): CallToo
 		...(hit.collisionLabel !== undefined ? { collisionLabel: hit.collisionLabel } : {}),
 		...(hit.currentSitelink !== undefined ? { currentSitelink: hit.currentSitelink } : {}),
 		...(hit.targetTitle !== undefined ? { targetTitle: hit.targetTitle } : {}),
+		...(hit.links !== undefined ? { links: hit.links } : {}),
 		note: 'Create refused by the wiki’s exact-label collision guard — an item with this label already exists and its sitelink points elsewhere. Choose one: collisionAction=reuse (apply this record to the existing item and move its sitelink to the new page), collisionAction=delete (delete the existing item, then create a new one; needs the delete right), or collisionAction=duplicate (create a new item with the next free " (2)", " (3)", … label suffix).',
 	});
 }

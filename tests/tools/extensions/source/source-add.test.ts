@@ -171,6 +171,69 @@ describe('source-add', () => {
 		expect(assertStructuredData(result)).toMatchObject({ entityId: 'Q777', created: true });
 	});
 
+	it('forwards the wiki links block (mention, cite, pageUrl) on create', async () => {
+		const links = {
+			qid: 'Q777',
+			sourcePage: 'Source:The Hobbit (Book)',
+			mention: '[[Source:The Hobbit (Book)|name-author]]',
+			mentionPlain: '[[Source:The Hobbit (Book)]]',
+			authorYear: 'Tolkien (1937)',
+			cite: '<ref>{{#cite:Q777}}</ref>',
+			pageUrl: 'https://librescience.org/wiki/Source:The_Hobbit_(Book)',
+			itemUrl: 'https://librescience.org/wiki/Item:Q777',
+		};
+		const { ctx } = contextWith({ source: { ...CREATED.source, links } });
+
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, { classKey: 'book', title: 'The Hobbit', authors: 'Q6' }),
+			ctx,
+		);
+
+		expect(assertStructuredData(result)).toMatchObject({ links });
+	});
+
+	it('forwards the wiki links block on update', async () => {
+		const links = {
+			qid: 'Q777',
+			sourcePage: 'Source:The Hobbit (Book)',
+			mention: '[[Source:The Hobbit (Book)|name-author]]',
+			cite: '<ref>{{#cite:Q777}}</ref>',
+		};
+		const { ctx } = contextWith({
+			source: { ...UPDATED.source, pageTitle: 'Source:The Hobbit (Book)', links },
+		});
+
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, { classKey: 'book', qid: 'Q777', isbn: '9780547928227' }),
+			ctx,
+		);
+
+		expect(assertStructuredData(result)).toMatchObject({
+			updated: true,
+			pageTitle: 'Source:The Hobbit (Book)',
+			links,
+		});
+	});
+
+	it('forwards the existing item links on a duplication-guard refusal', async () => {
+		const links = {
+			qid: 'Q777',
+			sourcePage: 'Source:The Hobbit (Book)',
+			mention: '[[Source:The Hobbit (Book)|name-author]]',
+			cite: '<ref>{{#cite:Q777}}</ref>',
+		};
+		const { ctx } = contextWith({
+			source: { duplicate: '1', duplicateOf: 'Q777', duplicateLabel: 'The Hobbit (Book)', links },
+		});
+
+		const result = await sourceAdd.handle(
+			toolArgs(sourceAdd, { classKey: 'book', title: 'The Hobbit', authors: 'Q6' }),
+			ctx,
+		);
+
+		expect(assertStructuredData(result)).toMatchObject({ notCreated: 'duplicate', links });
+	});
+
 	it('reports a duplication-guard refusal as a not-created result naming the duplicate', async () => {
 		const { ctx } = contextWith({
 			source: {
