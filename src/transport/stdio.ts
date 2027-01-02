@@ -12,6 +12,10 @@ import {
 	initFieldContractCache,
 	primeFieldContracts,
 } from '../wikis/extensions/libresciencetools/fieldContract.ts';
+import {
+	initDatasetContractCache,
+	primeDatasetContracts,
+} from '../wikis/extensions/libresciencetools/datasetContract.ts';
 import { readAuthPolicy } from '../runtime/authShape.ts';
 import { StdioSignIn } from '../auth/stdioSignIn.ts';
 import { readMetrics } from '../runtime/metrics.ts';
@@ -42,7 +46,8 @@ async function main(): Promise<void> {
 	// the first tools/list. A live refresh runs now, bounded so an unreachable
 	// wiki cannot hold the stdio connection hostage.
 	initFieldContractCache();
-	await primeFieldContracts(ctx);
+	initDatasetContractCache();
+	await Promise.all([primeFieldContracts(ctx), primeDatasetContracts(ctx)]);
 
 	// serveStdio owns the connection: the opening exchange pins the era, one
 	// instance from the factory serves the connection's lifetime, and on a

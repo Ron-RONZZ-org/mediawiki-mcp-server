@@ -1,9 +1,4 @@
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
 import { z, type ZodRawShape } from 'zod';
-import { Ajv2020 } from 'ajv/dist/2020.js';
-import addFormatsPlugin from 'ajv-formats';
 import type { ErrorObject, ValidateFunction } from 'ajv';
 import type { SharedContext, ToolContext } from '../../../runtime/context.ts';
 import { WIKI_ARG_DESCRIPTION } from '../../../runtime/wikiArg.ts';
@@ -11,15 +6,17 @@ import { HUMAN_FORM_ARG_DESCRIPTION } from '../../../results/humanForm.ts';
 import { logger } from '../../../runtime/logger.ts';
 import { errorMessage } from '../../../errors/errorMessage.ts';
 import { resolveItemIdOrLabel } from './fieldValues.ts';
+import {
+	createContractAjv,
+	createLiveContractStore,
+	resolveContractCacheRoot,
+	type LiveContractEntry,
+} from './liveContractStore.ts';
 
 /** The contract shape version this client compiles. */
 export const CONTRACT_VERSION = 3;
 
-/** How long a live contract is served before a refresh is attempted. */
-export const CONTRACT_TTL_MS = 5 * 60 * 1000;
-
-/** How long a stale (last-known-good) contract serves before a refresh retry. */
-export const CONTRACT_RETRY_MS = 30 * 1000;
+export { CONTRACT_RETRY_MS, CONTRACT_TTL_MS, PRIME_RETRY_DELAYS_MS } from './liveContractStore.ts';
 
 /** The behaviour hooks this MCP implements (the contract's closed vocabulary). */
 export const HOOK_IDS = ['resolve-item-label', 'upload-access-file'] as const;
@@ -59,144 +56,14 @@ interface CompiledCreate {
 	validate: ValidateFunction;
 }
 
-export interface CompiledContract {
-	readonly wikiKey: string;
+export interface CompiledContract extends LiveContractEntry {
 	readonly contract: ContractDocument;
-	readonly hash: string;
-	readonly fetchedAt: number;
-	/** Last live-fetch attempt (success or failure); throttles stale retries. */
-	lastAttempt: number;
-	status: 'live' | 'stale';
 	/** `${flow}/${field}` → why the field schema was quarantined (never a silent downgrade). */
 	readonly quarantinedFields: Map<string, string>;
 	/** `${flow}/${field}` → the unsupported hook id declared by the contract. */
 	readonly unsupportedHooks: Map<string, string>;
 	/** `${flow}/${kind}` → the compiled create-time rule schema. */
 	readonly createValidators: Map<string, CompiledCreate>;
-}
-
-const contracts = new Map<string, CompiledContract>();
-let loadedDisk = false;
-let cacheDir: string | undefined;
-
-/** The directory holding the per-wiki last-known-good contract cache files. */
-export function resolveContractCacheDir(): string {
-	const explicit = process.env.MCP_CONTRACT_CACHE_DIR;
-	if (explicit !== undefined && explicit.trim() !== '') {
-		return explicit.trim();
-	}
-	const proxyStore = process.env.MCP_OAUTH_PROXY_STORE_FILE;
-	if (proxyStore !== undefined && proxyStore.trim() !== '') {
-		return path.join(path.dirname(proxyStore.trim()), 'field-contracts');
-	}
-	const xdgState = process.env.XDG_STATE_HOME;
-	const base =
-		xdgState !== undefined && xdgState.trim() !== ''
-			? xdgState.trim()
-			: path.join(os.homedir(), '.local', 'state');
-	return path.join(base, 'mediawiki-mcp', 'field-contracts');
-}
-
-/**
- * Validates the cache directory at startup (create + write probe) and loads
- * the persisted last-known-good contracts. Throws when the directory is not
- * usable: the live-first-run + disk-last-known-good guarantee cannot be met
- * without it.
- */
-export function initFieldContractCache(): string {
-	const dir = resolveContractCacheDir();
-	try {
-		fs.mkdirSync(dir, { recursive: true });
-		const probe = path.join(dir, `.probe-${process.pid}-${Date.now()}`);
-		fs.writeFileSync(probe, 'ok');
-		fs.unlinkSync(probe);
-	} catch (error) {
-		throw new Error(
-			`Field contract cache directory "${dir}" is not writable: ${errorMessage(error)}. ` +
-				'Set MCP_CONTRACT_CACHE_DIR (or mount a writable volume at the default path).',
-		);
-	}
-	cacheDir = dir;
-	loadCacheFromDisk(dir);
-	logger.info('Field contract cache directory ready', { dir });
-	return dir;
-}
-
-function cacheFile(wikiKey: string): string {
-	const dir = cacheDir ?? resolveContractCacheDir();
-	return path.join(dir, `${encodeURIComponent(wikiKey)}.json`);
-}
-
-function loadCacheFromDisk(dir: string): void {
-	let files: string[];
-	try {
-		files = fs.readdirSync(dir).filter((name) => name.endsWith('.json'));
-	} catch (error) {
-		logger.warning('Field contract cache directory unreadable', {
-			dir,
-			error: errorMessage(error),
-		});
-		return;
-	}
-	for (const file of files) {
-		const full = path.join(dir, file);
-		try {
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- cache file we wrote; shape checked below
-			const raw = JSON.parse(fs.readFileSync(full, 'utf8')) as {
-				schemaVersion?: number;
-				wikiKey?: string;
-				contractVersion?: number;
-				hash?: string;
-				fetchedAt?: number;
-				contract?: ContractDocument;
-			};
-			if (
-				raw.schemaVersion !== 1 ||
-				typeof raw.wikiKey !== 'string' ||
-				raw.contractVersion !== CONTRACT_VERSION ||
-				typeof raw.hash !== 'string' ||
-				typeof raw.fetchedAt !== 'number' ||
-				typeof raw.contract !== 'object' ||
-				raw.contract === null
-			) {
-				logger.warning('Ignoring incompatible field contract cache file', { file: full });
-				continue;
-			}
-			if (contracts.has(raw.wikiKey)) {
-				continue;
-			}
-			contracts.set(
-				raw.wikiKey,
-				compileContract(raw.wikiKey, raw.contract, raw.hash, raw.fetchedAt, 'stale'),
-			);
-		} catch (error) {
-			logger.warning('Ignoring unreadable field contract cache file', {
-				file: full,
-				error: errorMessage(error),
-			});
-		}
-	}
-}
-
-function ensureDiskLoaded(): void {
-	if (loadedDisk) {
-		return;
-	}
-	loadedDisk = true;
-	const dir = resolveContractCacheDir();
-	cacheDir = dir;
-	loadCacheFromDisk(dir);
-}
-
-// ajv-formats ships CommonJS (`module.exports = formatsPlugin`); Node's ESM
-// interop hands back the callable itself, but its d.ts makes the default import
-// look like a namespace, so narrow it back to the plugin signature.
-const addFormats = addFormatsPlugin as unknown as (ajv: Ajv2020) => Ajv2020;
-
-function createAjv(): Ajv2020 {
-	const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
-	addFormats(ajv);
-	return ajv;
 }
 
 function flowGroup(flow: FlowContract): Record<string, KindEntry> {
@@ -223,7 +90,7 @@ function compileContract(
 	const createValidators = new Map<string, CompiledCreate>();
 
 	for (const [flowName, flow] of Object.entries(document.flows)) {
-		const ajv = createAjv();
+		const ajv = createContractAjv();
 		if (typeof flow.$defs !== 'object' || flow.$defs === null) {
 			throw new Error(`field contract flow "${flowName}" carries no $defs`);
 		}
@@ -310,205 +177,30 @@ function compileContract(
 	};
 }
 
-function persistContract(entry: CompiledContract): void {
-	try {
-		const dir = cacheDir ?? resolveContractCacheDir();
-		fs.mkdirSync(dir, { recursive: true });
-		const file = cacheFile(entry.wikiKey);
-		const tmp = `${file}.${process.pid}.tmp`;
-		const payload = {
-			schemaVersion: 1,
-			wikiKey: entry.wikiKey,
-			contractVersion: CONTRACT_VERSION,
-			hash: entry.hash,
-			fetchedAt: entry.fetchedAt,
-			contract: entry.contract,
-		};
-		fs.writeFileSync(tmp, `${JSON.stringify(payload)}\n`);
-		fs.renameSync(tmp, file);
-	} catch (error) {
-		logger.warning('Could not persist field contract cache', {
-			wiki: entry.wikiKey,
-			error: errorMessage(error),
-		});
-	}
+const fieldContractStore = createLiveContractStore<ContractDocument, CompiledContract>({
+	label: 'Field contract',
+	action: 'libresciencetools-contract',
+	resultKey: 'libresciencetoolscontract',
+	supportedVersion: CONTRACT_VERSION,
+	compile: compileContract,
+});
+
+export function resolveContractCacheDir(): string {
+	return resolveContractCacheRoot();
 }
 
-interface ContractPayload {
-	version?: unknown;
-	hash?: unknown;
-	contract?: unknown;
-}
-
-interface FetchResponse {
-	libresciencetoolscontract?: ContractPayload;
-}
-
-interface Requesting {
-	request: (params: Record<string, string>) => Promise<unknown>;
-}
-
-async function fetchAndInstall(mwn: Requesting, wikiKey: string): Promise<CompiledContract> {
-	const response = (await mwn.request({
-		action: 'libresciencetools-contract',
-		formatversion: '2',
-	})) as FetchResponse | undefined;
-	const payload = response?.libresciencetoolscontract;
-	if (payload === undefined || payload === null || typeof payload !== 'object') {
-		throw new Error(
-			'the wiki did not answer action=libresciencetools-contract — its LibreScienceTools version may predate it',
-		);
-	}
-	if (payload.version !== CONTRACT_VERSION) {
-		throw new Error(
-			`contract version ${String(payload.version)} is not supported (this MCP supports ${CONTRACT_VERSION})`,
-		);
-	}
-	if (typeof payload.hash !== 'string') {
-		throw new Error('action=libresciencetools-contract response carries no hash');
-	}
-	if (typeof payload.contract !== 'object' || payload.contract === null) {
-		throw new Error('action=libresciencetools-contract response carries no contract');
-	}
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- contract shape validated by compileContract
-	const compiled = compileContract(
-		wikiKey,
-		payload.contract as ContractDocument,
-		payload.hash,
-		Date.now(),
-		'live',
-	);
-	contracts.set(wikiKey, compiled);
-	persistContract(compiled);
-	return compiled;
+export function initFieldContractCache(): string {
+	return fieldContractStore.initCache();
 }
 
 export type ContractResult = { ok: true; entry: CompiledContract } | { ok: false; message: string };
 
-/**
- * Resolves the field contract for the call's wiki: a fresh live contract is
- * served from cache; otherwise a live fetch is attempted. On a failed refresh
- * the last-known-good contract (memory or disk) is served as `stale`; a wiki
- * with no last-known-good is `unknown` and add calls fail upstream_failure.
- */
 export async function ensureContract(ctx: ToolContext): Promise<ContractResult> {
-	ensureDiskLoaded();
-	const wikiKey = ctx.wiki.key;
-	const now = Date.now();
-	let entry = contracts.get(wikiKey);
-	if (
-		entry !== undefined &&
-		((entry.status === 'live' && now - entry.fetchedAt < CONTRACT_TTL_MS) ||
-			(entry.status === 'stale' && now - entry.lastAttempt < CONTRACT_RETRY_MS))
-	) {
-		return { ok: true, entry };
-	}
-	try {
-		const mwn = await ctx.mwn();
-		entry = await fetchAndInstall(mwn, wikiKey);
-		return { ok: true, entry };
-	} catch (error) {
-		if (entry !== undefined) {
-			entry.status = 'stale';
-			entry.lastAttempt = now;
-			logger.warning('Field contract refresh failed; serving last known good', {
-				wiki: wikiKey,
-				error: errorMessage(error),
-			});
-			return { ok: true, entry };
-		}
-		const message = `Field contract unavailable for wiki "${wikiKey}": ${errorMessage(error)}.`;
-		logger.error('Field contract fetch failed', { wiki: wikiKey, error: errorMessage(error) });
-		return { ok: false, message };
-	}
+	return fieldContractStore.ensure(ctx);
 }
 
-/**
- * Primes the contract cache at startup: loads disk last-known-good for every
- * configured wiki, then refreshes each live in the background. Failures are
- * logged, never fatal (a cold unknown wiki refuses add calls; a loaded one
- * keeps serving its last known good).
- */
 export async function primeFieldContracts(ctx: SharedContext): Promise<void> {
-	ensureDiskLoaded();
-	const keys = Object.keys(ctx.wikis.getAll());
-	const timeoutMs = 5000;
-	const failed: string[] = [];
-	await Promise.all(
-		keys.map(async (wikiKey) => {
-			let timer: NodeJS.Timeout | undefined;
-			try {
-				const mwn = await ctx.mwnFor(wikiKey);
-				const timeout = new Promise<never>((_resolve, reject) => {
-					timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs}ms`)), timeoutMs);
-					timer.unref?.();
-				});
-				await Promise.race([fetchAndInstall(mwn, wikiKey), timeout]);
-			} catch (error) {
-				failed.push(wikiKey);
-				const existing = contracts.get(wikiKey);
-				if (existing !== undefined) {
-					existing.status = 'stale';
-					existing.lastAttempt = Date.now();
-				}
-				logger.warning('Field contract unavailable at startup', {
-					wiki: wikiKey,
-					error: errorMessage(error),
-					lastKnownGood: existing !== undefined,
-				});
-			} finally {
-				if (timer !== undefined) {
-					clearTimeout(timer);
-				}
-			}
-		}),
-	);
-	// A wiki that did not answer at startup (restarting, rate-limited, a
-	// transient 403) left tools/list without the contract-driven fields; retry
-	// in the background so the next tools/list is built from a warm cache.
-	if (failed.length > 0) {
-		scheduleContractRetry(ctx, failed);
-	}
-}
-
-/** Delays between background contract-prime retries after a failed startup prime. */
-export const PRIME_RETRY_DELAYS_MS: readonly number[] = [10_000, 30_000, 120_000, 300_000];
-
-function scheduleContractRetry(ctx: SharedContext, wikiKeys: readonly string[]): void {
-	const attempt = async (remaining: readonly string[], round: number): Promise<void> => {
-		const still: string[] = [];
-		await Promise.all(
-			remaining.map(async (wikiKey) => {
-				try {
-					const mwn = await ctx.mwnFor(wikiKey);
-					await fetchAndInstall(mwn, wikiKey);
-					logger.info('Field contract warmed on retry', { wiki: wikiKey, round });
-				} catch (error) {
-					still.push(wikiKey);
-					logger.warning('Field contract retry failed', {
-						wiki: wikiKey,
-						round,
-						error: errorMessage(error),
-					});
-				}
-			}),
-		);
-		const nextDelay = PRIME_RETRY_DELAYS_MS[round + 1];
-		if (still.length > 0 && nextDelay !== undefined) {
-			const timer = setTimeout(() => {
-				void attempt(still, round + 1);
-			}, nextDelay);
-			timer.unref?.();
-		}
-	};
-	const firstDelay = PRIME_RETRY_DELAYS_MS[0];
-	if (firstDelay === undefined) {
-		return;
-	}
-	const timer = setTimeout(() => {
-		void attempt(wikiKeys, 0);
-	}, firstDelay);
-	timer.unref?.();
+	return fieldContractStore.prime(ctx);
 }
 
 /** Test seam: installs a contract fixture into the in-memory cache. */
@@ -517,26 +209,17 @@ export function seedContractForTests(
 	document: ContractDocument,
 	status: 'live' | 'stale' = 'live',
 ): CompiledContract {
-	const entry = compileContract(wikiKey, document, 'test-fixture', Date.now(), status);
-	contracts.set(wikiKey, entry);
-	return entry;
+	return fieldContractStore.seedForTests(wikiKey, document, status);
 }
 
 /** Test seam: drops every cached contract and wipes the cache dir (callers re-seed). */
 export function clearContractCacheForTests(): void {
-	contracts.clear();
-	loadedDisk = false;
-	cacheDir = undefined;
-	try {
-		fs.rmSync(resolveContractCacheDir(), { recursive: true, force: true });
-	} catch (error) {
-		logger.debug('Test contract cache cleanup failed', { error: errorMessage(error) });
-	}
+	fieldContractStore.clearForTests();
 }
 
 /** Test/telemetry seam: the cached contracts (no fetch). */
 export function cachedContracts(): readonly CompiledContract[] {
-	return [...contracts.values()];
+	return fieldContractStore.entries();
 }
 
 /** The field names a flow's contract exposes on this wiki (policy + quarantine applied). */
@@ -606,7 +289,7 @@ export function buildAddToolJsonSchema(
 	// gets before the wiki rejects a field the kind does not accept.
 	const fieldKinds = new Map<string, Set<string>>();
 
-	for (const entry of contracts.values()) {
+	for (const entry of fieldContractStore.entries()) {
 		const flow = entry.contract.flows[flowName];
 		if (flow === undefined) {
 			continue;

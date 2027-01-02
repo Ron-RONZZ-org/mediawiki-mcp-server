@@ -1,6 +1,8 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { seedContractForTests } from '../src/wikis/extensions/libresciencetools/fieldContract.ts';
+import { seedDatasetContractForTests } from '../src/wikis/extensions/libresciencetools/datasetContract.ts';
+import { TEST_DATASET_CONTRACT } from './fixtures/dataset-contract.ts';
 import { TEST_FIELD_CONTRACT } from './fixtures/field-contract.ts';
 
 // Silence logger output during vitest runs so structured JSON lines
@@ -16,4 +18,5 @@ process.env.MCP_CONTRACT_CACHE_DIR = join(tmpdir(), `mcp-field-contract-tests-${
 // wiki; this fixture is test-only and is never kept in sync with the wiki.
 for (const wikiKey of ['test-wiki', 'wiki-key', 'fr.wikipedia.org', 'de.wikipedia.org']) {
 	seedContractForTests(wikiKey, TEST_FIELD_CONTRACT);
+	seedDatasetContractForTests(wikiKey, TEST_DATASET_CONTRACT);
 }

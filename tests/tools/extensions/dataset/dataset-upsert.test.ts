@@ -1,20 +1,16 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { datasetUpsert } from '../../../../src/tools/extensions/dataset/dataset-upsert.ts';
 import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { contextOn, uploadDirsResolving } from '../../../helpers/fakeContext.ts';
 import { assertStructuredData, assertStructuredError } from '../../../helpers/structuredResult.ts';
 
-const examplePath = join(
-	dirname(fileURLToPath(import.meta.url)),
-	'../../../../src/wikis/extensions/libresciencetools/contract/dataset-manifest.example.json',
-);
+import { TEST_DATASET_EXAMPLE } from '../../../fixtures/dataset-contract.ts';
 
 function example(): Record<string, unknown> {
-	return JSON.parse(readFileSync(examplePath, 'utf8')) as Record<string, unknown>;
+	return JSON.parse(JSON.stringify(TEST_DATASET_EXAMPLE)) as Record<string, unknown>;
 }
 
 function ctxWith(
@@ -119,6 +115,33 @@ describe('dataset-upsert', () => {
 
 		assertStructuredData(result);
 		expect(submit).toHaveBeenCalledOnce();
+	});
+
+	it('accepts a manifest whose table has no footnotes', async () => {
+		const { submit, ctx } = ctxWith();
+		const doc = example();
+		const table = (doc.tables as Record<string, unknown>[])[0]!;
+		table.footnotes = [];
+		for (const obs of table.observations as Record<string, unknown>[]) {
+			obs.footnote_keys = [];
+		}
+
+		const result = await datasetUpsert.handle({ manifest: doc, mode: 'apply' }, ctx);
+
+		assertStructuredData(result);
+		expect(submit).toHaveBeenCalledOnce();
+	});
+
+	it('rejects a manifest that violates the live contract schema', async () => {
+		const { submit, ctx } = ctxWith();
+		const doc = example();
+		delete (doc.tables as Record<string, unknown>[])[0]!.observations;
+
+		const result = await datasetUpsert.handle({ manifest: doc, mode: 'validate' }, ctx);
+
+		const envelope = assertStructuredError(result, 'invalid_input');
+		expect(envelope.message).toContain('observations');
+		expect(submit).not.toHaveBeenCalled();
 	});
 
 	it('rejects a manifest over the v1 cell cap', async () => {

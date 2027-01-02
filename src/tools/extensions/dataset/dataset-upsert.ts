@@ -4,11 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { Tool } from '../../../runtime/tool.ts';
 import type { ToolContext } from '../../../runtime/context.ts';
 import { UploadValidationError } from '../../../wikis/uploadDirs.ts';
-import {
-	DATASET_MANIFEST_TOP_LEVEL_KEYS,
-	DATASET_MANIFEST_VERSION,
-	DATASET_REQUIRED_FOR_APPLY,
-} from '../../../wikis/extensions/libresciencetools/generated/datasetContract.ts';
+import { ensureDatasetContract } from '../../../wikis/extensions/libresciencetools/datasetContract.ts';
 
 const MANIFEST_MAX_BYTES = 1_000_000;
 const MANIFEST_MAX_CELLS = 2_000;
@@ -17,7 +13,7 @@ const inputSchema = {
 	manifest: z
 		.union([z.record(z.string(), z.unknown()), z.string().min(1)])
 		.describe(
-			'The dataset manifest object, the extractor envelope ({ manifest, validation_report, manifest_path }), or a path to either file inside an allowed upload directory. The manifest is the shared contract emitted by the wiki (dataset-manifest.schema.json).',
+			'The dataset manifest object, the extractor envelope ({ manifest, validation_report, manifest_path }), or a path to either file inside an allowed upload directory. The manifest is the shared contract served live by the wiki (action=libresciencetools-dataset-contract).',
 		),
 	mode: z
 		.enum(['validate', 'apply'])
@@ -44,35 +40,6 @@ function unwrap(input: unknown): { manifest: Manifest; report: unknown } {
 	throw new Error('the manifest must be a JSON object (or a path to one)');
 }
 
-/** True when every object along `path` (expanding `[]`) carries a non-empty leaf. */
-function present(manifest: Manifest, path: string): boolean {
-	const parts = path.split('.');
-	let current: unknown[] = [manifest];
-	for (const part of parts) {
-		const array = /^(.*)\[\]$/.exec(part);
-		const key = array ? array[1] : part;
-		const next: unknown[] = [];
-		for (const node of current) {
-			if (!isRecord(node)) {
-				continue;
-			}
-			const value = node[key];
-			if (array) {
-				if (Array.isArray(value)) {
-					next.push(...value);
-				}
-			} else if (value !== undefined && value !== null && value !== '') {
-				next.push(value);
-			}
-		}
-		current = next;
-		if (current.length === 0) {
-			return false;
-		}
-	}
-	return current.length > 0;
-}
-
 async function loadManifest(
 	value: string | Manifest,
 	ctx: ToolContext,
@@ -96,7 +63,7 @@ async function loadManifest(
 export const datasetUpsert: Tool<typeof inputSchema> = {
 	name: 'dataset-upsert',
 	description:
-		"Validates or applies a curated dataset manifest through the wiki's action=datasetupsert. The manifest is the shared contract emitted by the wiki (dataset-manifest.schema.json) and returned unchanged by pdf-figures-mcp extract_pdf_table, so the extractor's envelope can be passed as-is. mode='validate' runs the authoritative dry-run and writes nothing; mode='apply' saves the manifest, queues the datasetApply job and returns a run_id to poll with dataset-status. The tool enforces the contract version, the top-level shape, the apply-required fields and the 1 MB manifest cap before calling the wiki; the wiki remains the authoritative validator.",
+		"Validates or applies a curated dataset manifest through the wiki's action=datasetupsert. The manifest is the shared contract fetched live from the wiki (action=libresciencetools-dataset-contract) and returned unchanged by pdf-figures-mcp extract_pdf_table / build_dataset_manifest, so the extractor's envelope can be passed as-is. mode='validate' runs the authoritative dry-run and writes nothing; mode='apply' saves the manifest, queues the datasetApply job and returns a run_id to poll with dataset-status. The tool pre-checks the live manifest schema, the contract version, the top-level shape, the apply-required fields and the 1 MB manifest cap before calling the wiki; the wiki remains the authoritative validator.",
 	inputSchema,
 	annotations: {
 		title: 'Validate or apply a dataset manifest',
@@ -117,17 +84,20 @@ export const datasetUpsert: Tool<typeof inputSchema> = {
 		}
 		const { manifest: doc, report } = loaded;
 
-		if (doc.manifest_version !== DATASET_MANIFEST_VERSION) {
+		const resolvedContract = await ensureDatasetContract(ctx);
+		if (!resolvedContract.ok) {
+			return ctx.format.error('upstream_failure', resolvedContract.message);
+		}
+		const contract = resolvedContract.entry;
+		if (doc.manifest_version !== contract.manifestVersion) {
 			return ctx.format.invalidInput(
-				`manifest_version must be "${DATASET_MANIFEST_VERSION}" (got ${JSON.stringify(doc.manifest_version)}).`,
+				`manifest_version must be "${contract.manifestVersion}" (got ${JSON.stringify(doc.manifest_version)}).`,
 			);
 		}
-		const unknown = Object.keys(doc).filter(
-			(key) => !(DATASET_MANIFEST_TOP_LEVEL_KEYS as readonly string[]).includes(key),
-		);
+		const unknown = Object.keys(doc).filter((key) => !contract.topLevelKeys.includes(key));
 		if (unknown.length > 0) {
 			return ctx.format.invalidInput(
-				`unknown top-level manifest field(s): ${unknown.join(', ')}. The contract is strict; re-emit the manifest against dataset-manifest.schema.json.`,
+				`unknown top-level manifest field(s): ${unknown.join(', ')}. The contract is strict; re-emit the manifest against the served dataset contract.`,
 			);
 		}
 		if (Buffer.byteLength(JSON.stringify(doc), 'utf8') > MANIFEST_MAX_BYTES) {
@@ -148,8 +118,16 @@ export const datasetUpsert: Tool<typeof inputSchema> = {
 				`the manifest has ${cells} cells; the v1 cap is ${MANIFEST_MAX_CELLS}. Split the dataset or migrate to the wide-table path.`,
 			);
 		}
+		const schemaError = contract.validateManifest(doc);
+		if (schemaError !== undefined) {
+			return ctx.format.invalidInput(
+				`manifest does not match the dataset contract: ${schemaError}`,
+			);
+		}
 		if (mode === 'apply') {
-			const missing = DATASET_REQUIRED_FOR_APPLY.filter((path) => !present(doc, path));
+			const missing = contract.requiredForApply.filter(
+				(path) => !contract.requiredFieldOk(doc, path),
+			);
 			if (missing.length > 0) {
 				return ctx.format.invalidInput(
 					`apply requires fields that are missing: ${missing.join(', ')}.`,

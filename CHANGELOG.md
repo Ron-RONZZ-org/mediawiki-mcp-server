@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- Dataset tools now consume the **live** curated-dataset contract (`action=libresciencetools-dataset-contract`) through the shared live-contract store (fetch, TTL cache, disk last-known-good, startup prime) used by the field contract; the pinned contract copy, `scripts/gen-dataset-contract.cjs` and the `gen:dataset-contract` script are removed. `dataset-upsert` validates the manifest against the live JSON Schema client-side and checks apply-required fields with item-scoped semantics (required leaf fields inside an optional array no longer demand a non-empty array); `dataset-query` sends the row encoding as the extension's `output` parameter (MediaWiki core owns `format`), so `format='csv'` no longer fails with "Must use format=json!". `npm run check:live-dataset-contract` and the weekly live-contract workflow validate the live dataset contract.
 - Renamed `get-page` to `get-page-content`. The upstream name `get-page` stays registered permanently as an undocumented compatibility alias (same behaviour), so existing prompts and clients keep working; tool descriptions and docs now name `get-page-content`.
 
 ### Changed

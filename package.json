@@ -53,7 +53,7 @@
 		"validate:server-json": "node scripts/validate-server-json.cjs",
 		"check:mcp": "node scripts/mcp-checks.cjs",
 		"check:live-contract": "node scripts/check-live-contract.mjs",
-		"preflight": "npm ci && npm run gen:dataset-contract && npm run lint && npm run typecheck && npm run fmt:check && npm run validate:server-json && npm run test && npm run build && npm run bundle -- --clean",
+		"preflight": "npm ci && npm run lint && npm run typecheck && npm run fmt:check && npm run validate:server-json && npm run test && npm run build && npm run bundle -- --clean",
 		"prepare": "lefthook install",
 		"inspector": "concurrently --kill-others \"tsc --watch\" \"npx -y @modelcontextprotocol/inspector@latest node dist/index.js\"",
 		"inspector:http": "concurrently --kill-others \"tsc --watch\" \"npx -y @modelcontextprotocol/inspector@latest\" \"MCP_TRANSPORT=http node dist/index.js\"",
@@ -62,7 +62,7 @@
 		"sync-manifests": "node scripts/sync-manifests.cjs",
 		"preversion": "npm run preflight",
 		"version": "node scripts/sync-manifests.cjs && node scripts/promote-changelog.cjs && git add server.json mcpb/manifest.json .claude-plugin/marketplace.json plugins/mediawiki-mcp-server/.claude-plugin/plugin.json .agents/plugins/marketplace.json plugins/mediawiki-mcp-server/.codex-plugin/plugin.json CHANGELOG.md",
-		"gen:dataset-contract": "node scripts/gen-dataset-contract.cjs"
+		"check:live-dataset-contract": "node scripts/check-live-dataset-contract.mjs"
 	},
 	"dependencies": {
 		"@modelcontextprotocol/express": "^2.0.0",

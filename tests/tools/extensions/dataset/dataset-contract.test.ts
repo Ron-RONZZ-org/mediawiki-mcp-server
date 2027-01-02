@@ -1,71 +1,187 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import {
-	DATASET_ACCESS_TIERS,
-	DATASET_MANIFEST_TOP_LEVEL_KEYS,
-	DATASET_MANIFEST_VERSION,
-	DATASET_REQUIRED_FOR_APPLY,
-	DATASET_REQUIRED_FOR_VALIDATE,
-	DATASET_STORE_FIELDS,
-} from '../../../../src/wikis/extensions/libresciencetools/generated/datasetContract.ts';
+	clearDatasetContractCacheForTests,
+	ensureDatasetContract,
+	seedDatasetContractForTests,
+	type DatasetContractDocument,
+} from '../../../../src/wikis/extensions/libresciencetools/datasetContract.ts';
+import { createMockMwn } from '../../../helpers/mock-mwn.ts';
+import { fakeContext } from '../../../helpers/fakeContext.ts';
+import { TEST_DATASET_CONTRACT, TEST_DATASET_EXAMPLE } from '../../../fixtures/dataset-contract.ts';
 
-// The cross-language half of the dataset contract: the pinned JSON Schema and
-// the golden example must validate, and the generated TypeScript constants
-// must be a faithful projection of the pinned files. The wiki emits both; CI's
-// `gen:dataset-contract` + `git diff --exit-code` keeps the generated file in
-// step.
+// The cross-language half of the dataset contract: the schema fixture and the
+// golden example must validate in Ajv 2020, and the live contract client must
+// fetch, cache, serve stale last-known-good and project the store-field map.
+// The golden contract files under tests/fixtures/dataset-contract/ are a
+// test-only fixture copied from the wiki emitter.
 
-const contract = (name: string): string =>
-	join(
-		dirname(fileURLToPath(import.meta.url)),
-		'../../../../src/wikis/extensions/libresciencetools/contract',
-		name,
-	);
-
+const root = join(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/dataset-contract');
 const json = (name: string): Record<string, unknown> =>
-	JSON.parse(readFileSync(contract(name), 'utf8')) as Record<string, unknown>;
+	JSON.parse(readFileSync(join(root, name), 'utf8')) as Record<string, unknown>;
 
-const ajv = new Ajv2020({ allErrors: true, strict: true, validateFormats: false });
+const validator = (name: string) =>
+	new Ajv2020({ allErrors: true, strict: true, validateFormats: false }).compile(json(name));
 
-describe('dataset contract', () => {
+function fixtureCopy(): DatasetContractDocument {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON round-trip clone
+	return JSON.parse(JSON.stringify(TEST_DATASET_CONTRACT)) as DatasetContractDocument;
+}
+
+function contextWith(request: (params: unknown) => Promise<unknown>) {
+	const mock = createMockMwn({ request: vi.fn(request) });
+	return fakeContext({ mwn: async () => mock as never });
+}
+
+afterEach(() => {
+	clearDatasetContractCacheForTests();
+});
+
+describe('dataset contract fixture', () => {
 	it('validates the golden manifest example', () => {
-		const validate = ajv.compile(json('dataset-manifest.schema.json'));
-		const example = json('dataset-manifest.example.json');
-		expect(validate(example), JSON.stringify(validate.errors)).toBe(true);
+		const validate = validator('dataset-manifest.schema.json');
+		expect(validate(json('dataset-manifest.example.json')), JSON.stringify(validate.errors)).toBe(
+			true,
+		);
 	});
 
 	it('validates the envelope example and its report', () => {
-		const validate = ajv.compile(json('dataset-envelope.schema.json'));
+		const validate = validator('dataset-envelope.schema.json');
 		const example = json('dataset-envelope.example.json');
 		expect(validate(example), JSON.stringify(validate.errors)).toBe(true);
 	});
 
-	it('projects the pinned schema into the generated constants', () => {
-		const schema = json('dataset-manifest.schema.json') as {
-			properties: Record<string, { properties: Record<string, unknown> }>;
+	it('accepts a table without footnotes and marks required arrays with minItems', () => {
+		const doc = fixtureCopy();
+		const table = (doc.manifest_schema as { properties: Record<string, Record<string, unknown>> })
+			.properties.tables as unknown as {
+			minItems: number;
+			items: {
+				required: string[];
+				properties: Record<string, { minItems?: number }>;
+			};
 		};
-		expect(DATASET_MANIFEST_VERSION).toBe(
-			(schema.properties.manifest_version as unknown as { const: string }).const,
-		);
-		expect([...DATASET_MANIFEST_TOP_LEVEL_KEYS]).toEqual(Object.keys(schema.properties));
-		expect([...DATASET_ACCESS_TIERS]).toEqual(
-			(schema.properties.dataset.properties.access_tier as unknown as { enum: string[] }).enum,
-		);
-	});
-
-	it('separates validate-required from apply-required fields', () => {
-		expect(DATASET_STORE_FIELDS['dataset.dataset_id'].requiredFor).toEqual(['validate', 'apply']);
-		expect(DATASET_STORE_FIELDS['tables[].pdf_sha1'].requiredFor).toEqual(['apply']);
-		expect(DATASET_REQUIRED_FOR_APPLY).toContain('tables[].pdf_sha1');
-		expect(DATASET_REQUIRED_FOR_VALIDATE).toContain('dataset.title');
-		expect(DATASET_REQUIRED_FOR_VALIDATE).not.toContain('tables[].pdf_sha1');
+		expect(table.minItems).toBe(1);
+		expect(table.items.properties.columns?.minItems).toBe(1);
+		expect(table.items.properties.observations?.minItems).toBe(1);
+		expect(table.items.required).not.toContain('footnotes');
+		const example = JSON.parse(JSON.stringify(TEST_DATASET_EXAMPLE)) as {
+			tables: { footnotes: unknown[]; observations: { footnote_keys: string[] }[] }[];
+		};
+		example.tables[0]!.footnotes = [];
+		for (const obs of example.tables[0]!.observations) {
+			obs.footnote_keys = [];
+		}
+		const validate = validator('dataset-manifest.schema.json');
+		expect(validate(example), JSON.stringify(validate.errors)).toBe(true);
 	});
 
 	it('pins the same manifest version as the store map', () => {
 		const store = json('dataset-store-fields.json') as { manifest_version: string };
-		expect(store.manifest_version).toBe(DATASET_MANIFEST_VERSION);
+		expect(store.manifest_version).toBe(TEST_DATASET_CONTRACT.manifest_version);
+	});
+});
+
+describe('dataset contract resolution', () => {
+	it('fetches the contract live, serves it from cache, and persists last-known-good', async () => {
+		clearDatasetContractCacheForTests();
+		const request = vi.fn().mockResolvedValue({
+			libresciencetoolsdatasetcontract: {
+				version: '1.0',
+				hash: 'dh1',
+				contract: fixtureCopy(),
+			},
+		});
+		const ctx = contextWith(request);
+
+		const first = await ensureDatasetContract(ctx);
+		expect(first.ok).toBe(true);
+		if (first.ok) {
+			expect(first.entry.status).toBe('live');
+			expect(first.entry.hash).toBe('dh1');
+			expect(first.entry.manifestVersion).toBe('1.0');
+			expect(first.entry.topLevelKeys).toEqual(['manifest_version', 'dataset', 'tables']);
+			expect(first.entry.requiredForApply).toContain('tables[].pdf_sha1');
+			expect(first.entry.requiredForValidate).toContain('dataset.title');
+			expect(first.entry.requiredForValidate).not.toContain('tables[].pdf_sha1');
+			expect(first.entry.validateManifest(TEST_DATASET_EXAMPLE)).toBeUndefined();
+			expect(first.entry.validateManifest({ manifest_version: '1.0' })).toBeTruthy();
+		}
+		expect(request).toHaveBeenCalledWith({
+			action: 'libresciencetools-dataset-contract',
+			formatversion: '2',
+		});
+
+		// A fresh live contract is served from cache without another request.
+		const second = await ensureDatasetContract(ctx);
+		expect(second.ok).toBe(true);
+		expect(request).toHaveBeenCalledTimes(1);
+
+		const cacheDir = process.env.MCP_CONTRACT_CACHE_DIR ?? '';
+		expect(
+			existsSync(join(cacheDir, 'dataset-contracts', `${encodeURIComponent('test-wiki')}.json`)),
+		).toBe(true);
+	});
+
+	it('serves the last-known-good contract as stale when a refresh fails', async () => {
+		clearDatasetContractCacheForTests();
+		const seeded = seedDatasetContractForTests('test-wiki', fixtureCopy(), 'stale');
+		const request = vi.fn().mockRejectedValue(new Error('wiki down'));
+		const ctx = contextWith(request);
+
+		const result = await ensureDatasetContract(ctx);
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.entry.status).toBe('stale');
+			expect(result.entry.hash).toBe(seeded.hash);
+		}
+		expect(request).toHaveBeenCalledTimes(1);
+	});
+
+	it('rejects an unsupported contract version', async () => {
+		clearDatasetContractCacheForTests();
+		const request = vi.fn().mockResolvedValue({
+			libresciencetoolsdatasetcontract: {
+				version: '2.0',
+				hash: 'dh2',
+				contract: fixtureCopy(),
+			},
+		});
+		const result = await ensureDatasetContract(contextWith(request));
+		expect(result.ok).toBe(false);
+		if (!result.ok) {
+			expect(result.message).toContain('contract version 2.0 is not supported');
+		}
+	});
+
+	it('treats required item-scoped fields as vacuously satisfied on empty arrays', () => {
+		const entry = seedDatasetContractForTests('test-wiki', fixtureCopy());
+		const doc = JSON.parse(JSON.stringify(TEST_DATASET_EXAMPLE)) as {
+			tables: {
+				footnotes: unknown[];
+				observations: { footnote_keys: string[] }[];
+			}[];
+		};
+		doc.tables[0]!.footnotes = [];
+		for (const obs of doc.tables[0]!.observations) {
+			obs.footnote_keys = [];
+		}
+		const manifest = doc as unknown as Record<string, unknown>;
+		expect(entry.requiredFieldOk(manifest, 'tables[].footnotes[].footnote_key')).toBe(true);
+		const missingApply = entry.requiredForApply.filter(
+			(path) => !entry.requiredFieldOk(manifest, path),
+		);
+		expect(missingApply).toEqual([]);
+		// A missing item-scoped leaf on an existing item still fails.
+		const broken = JSON.parse(JSON.stringify(TEST_DATASET_EXAMPLE)) as {
+			tables: { pdf_sha1?: string }[];
+		};
+		delete broken.tables[0]!.pdf_sha1;
+		expect(
+			entry.requiredFieldOk(broken as unknown as Record<string, unknown>, 'tables[].pdf_sha1'),
+		).toBe(false);
 	});
 });

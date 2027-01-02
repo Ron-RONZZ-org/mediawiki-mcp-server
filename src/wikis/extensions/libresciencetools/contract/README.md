@@ -53,35 +53,27 @@ release and no fixture refresh.
   every field/create rule; the scheduled `Live field contract` workflow runs
   it weekly against librescience.org.
 
-## Dataset manifest contract (pinned)
+## Dataset manifest contract (live)
 
-The `dataset-*.json` and `validation-report.schema.json` files in this
-directory are the **same pinned-copy rule** for the curated-dataset pipeline.
-They are emitted by the ronzz-wikibase LibreScienceTools extension
-(`maintenance/emitDatasetContract.php`) and copied verbatim:
+There is no pinned copy of the dataset contract either. The running server
+fetches it from `action=libresciencetools-dataset-contract` (the same
+`{version, hash, contract}` payload shape as the field contract) and caches
+the last-known-good under `<MCP_CONTRACT_CACHE_DIR>/dataset-contracts/`
+(`datasetContract.ts` on top of the shared `liveContractStore.ts`). The
+contract document carries `manifest_schema`, `envelope_schema`,
+`validation_report_schema` and `store_fields` (`requiredFor`, `itemScoped`,
+wiki-generated fields), emitted by the ronzz-wikibase LibreScienceTools
+extension (`maintenance/emitDatasetContract.php`).
 
-- `dataset-manifest.schema.json` — the manifest (one dataset, N tables).
-- `dataset-envelope.schema.json` — `{ manifest, validation_report, manifest_path }`,
-  the shape `pdf-figures-mcp extract_pdf_table` returns and `dataset-upsert`
-  accepts.
-- `validation-report.schema.json` — the report shared by the extractor and the
-  wiki.
-- `dataset-store-fields.json` — manifest path → SQL column, `requiredFor`
-  (`validate` / `apply`) and the wiki-generated fields.
-- `dataset-manifest.example.json` — the golden fixture, validated by
-  `tests/tools/extensions/dataset/dataset-contract.test.ts`.
+- `tests/fixtures/dataset-contract/` is the test-only golden fixture (the
+  manifest/envelope/validation-report schemas, store field map and example
+  manifest); `dataset-contract.test.ts` validates it and exercises the live
+  loader.
+- `scripts/check-live-dataset-contract.mjs` (`npm run check:live-dataset-contract`)
+  compiles the live manifest/envelope/report schemas with Ajv 2020 and checks
+  the store-field map; the weekly `Live contracts` workflow runs it next to
+  `check:live-contract`.
 
-Refresh after a wiki-side change:
-
-```sh
-cp <ronzz-wikibase>/extensions/EmbeddableContent/contract/dataset-*.json \
-   src/wikis/extensions/libresciencetools/contract/
-cp <ronzz-wikibase>/extensions/EmbeddableContent/contract/validation-report.schema.json \
-   src/wikis/extensions/libresciencetools/contract/
-npm run gen:dataset-contract
-```
-
-`scripts/gen-dataset-contract.cjs` projects the contract to
-`generated/datasetContract.ts`; `preflight` re-runs it and CI fails on
-`git diff --exit-code`. The dataset contract is not formatted (`.prettierignore`)
-so a refresh stays byte-identical.
+The test fixture is refreshed only when a test needs the new shape: copy the
+emitted files from `<ronzz-wikibase>/extensions/LibreScienceTools/contract/`
+into `tests/fixtures/dataset-contract/`.
