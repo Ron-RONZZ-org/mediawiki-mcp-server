@@ -3,15 +3,17 @@ import { LIBRESCIENCETOOLS_EXTENSION_NAMES } from '../../../wikis/extensions/lib
 import { datasetUpsert } from './dataset-upsert.ts';
 import { datasetQuery } from './dataset-query.ts';
 import { datasetStatus } from './dataset-status.ts';
+import { datasetContract } from './dataset-contract.ts';
 
 /**
  * The curated-dataset pack: validate/apply a manifest through the wiki's
- * `action=datasetupsert`, poll the apply run and read the curated rows.
+ * `action=datasetupsert`, poll the apply run, read the curated rows and report
+ * the live contract the server validates against.
  */
 export const datasetPack: ExtensionPack = {
 	id: 'dataset',
 	extensionNames: LIBRESCIENCETOOLS_EXTENSION_NAMES,
-	tools: [datasetUpsert, datasetQuery, datasetStatus],
+	tools: [datasetUpsert, datasetQuery, datasetStatus, datasetContract],
 	errorCodes: {
 		'manifest-invalid': 'invalid_input',
 		'referential-integrity': 'invalid_input',

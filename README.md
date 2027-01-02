@@ -160,6 +160,7 @@ The Add\* forms of the [LibreScienceTools](https://librescience.org) (formerly E
 | `dataset-upsert` | Validate (`mode='validate'`) or apply (`mode='apply'`) a curated dataset manifest through the wiki's `action=datasetupsert`. The manifest is the shared contract (`dataset-manifest.schema.json`); a `pdf-figures-mcp` extractor envelope can be passed unchanged. Apply queues the `datasetApply` job and returns a `run_id`. Requires the `edit` right, plus `createpage`/`editentity` for the page and items. |
 | `dataset-status` | Read a queued `datasetApply` run by `run_id` (`action=datasetstatus`): status, page revision, item IDs, row counts, warnings, validation report. |
 | `dataset-query` | Read rows from the curated dataset store (`action=datasetquery`), filtered by `dataset_id`, `table_id`, `panel_key`, `column_key` and a full-text term, with pagination and `json`/`csv` output. The wiki enforces the access tier. |
+| `dataset-contract` | Report the curated-dataset contract the server validates against for the targeted wiki: `manifest_version`, `hash`, `source` (`live` or `stale` last-known-good cache) and `fetched_at`. |
 
 **`llm-context` pack — self-service LLM context**
 
@@ -269,7 +270,7 @@ Tools marked 🔐 require authentication. Write tools (including extension-pack 
 
 `cargo-query` needs the **`Create, query and delete data through the Cargo extension`** grant on a bot password or OAuth consumer, even on a wiki that lets every user run Cargo queries. The Cargo extension is also detected on wiki.gg wikis, which run `LIBRARIAN`, wiki.gg's fork of Cargo.
 
-`dataset-upsert` needs the `edit` right plus the rights its apply path uses (`createpage` for the `Dataset:` pages, `editentity` for the dataset/table items); `dataset-query` and `dataset-status` are read-only. The dataset contract is fetched live from the wiki (`action=libresciencetools-dataset-contract`; manifest / envelope / validation-report schemas and store field map) with the same last-known-good cache as the field contract (`<MCP_CONTRACT_CACHE_DIR>/dataset-contracts/`); `dataset-upsert` pre-checks the manifest against the live schema. There is no pinned dataset contract snapshot: tests use a fixture under `tests/fixtures/dataset-contract/`, and `npm run check:live-dataset-contract` validates the live document weekly. The extractor output (`pdf-figures-mcp extract_pdf_table` / `build_dataset_manifest`) is the same envelope, so no shape adapter is needed.
+`dataset-upsert` needs the `edit` right plus the rights its apply path uses (`createpage` for the `Dataset:` pages, `editentity` for the dataset/table items); `dataset-query`, `dataset-status` and `dataset-contract` are read-only. The dataset contract is fetched live from the wiki (`action=libresciencetools-dataset-contract`; manifest / envelope / validation-report schemas and store field map) with the same last-known-good cache as the field contract (`<MCP_CONTRACT_CACHE_DIR>/dataset-contracts/`); `dataset-upsert` pre-checks the manifest against the live schema. There is no pinned dataset contract snapshot: tests use a fixture under `tests/fixtures/dataset-contract/`, and `npm run check:live-dataset-contract` validates the live document weekly. The extractor output (`pdf-figures-mcp extract_pdf_table` / `build_dataset_manifest`) is the same envelope, so no shape adapter is needed.
 
 ## Installation
 

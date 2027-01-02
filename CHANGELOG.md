@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- `dataset-contract` (dataset pack) — reports the curated-dataset contract the server validates against for the targeted wiki: `manifest_version`, `hash`, `source` (`live` or `stale` last-known-good cache) and `fetched_at`. The contract is fetched live from `action=libresciencetools-dataset-contract`; the tool makes the active schema observable instead of implicit in `dataset-upsert`.
+- Cross-language dataset-conformance corpus: the pinned `tests/fixtures/dataset-contract/dataset-conformance.json` (a copy of ronzz-wikibase `extensions/LibreScienceTools/contract/dataset-conformance.json`) drives `dataset-contract.test.ts` and the weekly `check:live-dataset-contract` run (which also compares the pinned fixtures with the upstream files in ronzz-wikibase), so the PHP validator, JSON Schema and this client's apply pre-check cannot drift apart.
 - `locate-html-comments` — locates the HTML comments (`<!-- … -->`) in one or many wiki pages without returning the page source. Returns the page metadata (`revisionId` of the inspected revision, `latestRevisionId` of the current page, size, URL), an `outline` of the sections that carry comments (numbered as `section=` addresses them, each with its comment count), and each comment with its section, heading, 1-based line and marker-stripped text. Accepts `titles` (1..50), `section` (number or heading name), `revisionId` (single title only; default latest) and `maxBytes`. Comments inside `<nowiki>`, `<pre>`, `<syntaxhighlight>`, `<source>`, `<templatedata>` and `<code>` are skipped; when the page source's headings disagree with the wiki's parsed section list (template-generated or transcluded headings) the page is flagged `sectionAttribution: "approximate"` with a warning. Missing pages are reported inline; comment rows are capped at `MCP_CONTENT_MAX_BYTES` with a truncation marker.
 - `humanForm` response-shape argument (every tool except `add-wiki` / `remove-wiki`) and the `humanForm` config key / `MCP_HUMAN_FORM` environment variable: `humanForm=true` renders structured section outlines back to the legacy outline lines (`"1 (History) — 2.1 KB"`), in both response channels. Default: `false` (structured objects).
 - `content-lint` (content pack) — the wiki's content lint for a page, a revision or a wikitext draft (`action=wbcontentlint`): reports `theme-literal` (colour literal in an inline style), `style-important` and `math-unbalanced` problems with line, column, message, hint and source excerpt; a page opted out with `[[Category:noLint]]` returns `optedOut: true` unless `raw: true`.
@@ -19,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Breaking changes
 
 - **Section outlines are structured objects by default.** `get-page-content`'s `sections`, `get-pages`' `pages[].sections` and every truncation marker's `sections` are now `SectionRef[]` (`{ section, heading, level, editable, bytes }`) instead of pre-rendered outline lines (`"1 (History) — 2.1 KB"`). Pass `humanForm=true` (or set the `humanForm` config key / `MCP_HUMAN_FORM`) to recover the legacy outline strings; the `-OUTLINE.wiki` file written by `export-page-to-file` is unchanged.
+
+### Fixed
+
+- `dataset-upsert` apply pre-check no longer rejects a manifest that **omits** an optional item-scoped array: a required leaf inside an absent optional array (e.g. `tables[].footnotes[].footnote_key` when `footnotes` is omitted) is now vacuously satisfied, matching the wiki validator and the manifest schema. Previously only an empty array passed, so a manifest the wiki accepts failed with "apply requires fields that are missing".
 
 ### Changed
 
