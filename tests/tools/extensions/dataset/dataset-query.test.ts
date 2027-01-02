@@ -38,6 +38,7 @@ describe('dataset-query', () => {
 			limit: 10,
 			offset: 0,
 			format: 'json',
+			output: 'json',
 		});
 		expect(assertStructuredData(result).rows).toEqual([{ table_id: 'example-2026-t1' }]);
 	});
@@ -53,6 +54,11 @@ describe('dataset-query', () => {
 			ctx,
 		);
 
+		expect(request.mock.calls[0][0]).toMatchObject({
+			action: 'datasetquery',
+			format: 'json',
+			output: 'csv',
+		});
 		expect(assertStructuredData(result)).toMatchObject({
 			format: 'csv',
 			text: 'row_index,value\n1,0.42\n',

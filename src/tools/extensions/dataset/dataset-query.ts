@@ -54,7 +54,10 @@ export const datasetQuery: Tool<typeof inputSchema> = {
 		const mwn = await ctx.mwn();
 		const params: Record<string, string | number> = {
 			action: 'datasetquery',
-			format: args.format,
+			// MediaWiki core owns `format` (response envelope); the row encoding
+			// is the extension's `output` parameter.
+			format: 'json',
+			output: args.format,
 			limit: args.limit,
 			offset: args.offset,
 		};

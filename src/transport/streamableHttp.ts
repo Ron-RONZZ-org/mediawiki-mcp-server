@@ -52,6 +52,10 @@ import {
 	initFieldContractCache,
 	primeFieldContracts,
 } from '../wikis/extensions/libresciencetools/fieldContract.ts';
+import {
+	initDatasetContractCache,
+	primeDatasetContracts,
+} from '../wikis/extensions/libresciencetools/datasetContract.ts';
 
 export function resolveMcpHostValidation(
 	host: string,
@@ -626,7 +630,8 @@ export async function startHttpServer(): Promise<void> {
 	// wiki with no cached contract stays unknown and refuses add calls until a
 	// live fetch succeeds.
 	initFieldContractCache();
-	await primeFieldContracts(ctx);
+	initDatasetContractCache();
+	await Promise.all([primeFieldContracts(ctx), primeDatasetContracts(ctx)]);
 
 	const { app, inFlight, mcpHandler, gateWatch } = buildApp({
 		state,

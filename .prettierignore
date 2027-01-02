@@ -1,11 +1,4 @@
-# The LibreScienceTools (formerly EmbeddableContent) contract files are
-# pinned, machine-generated artifacts copied verbatim from the wiki repo
-# (ronzz-wikibase, extensions/LibreScienceTools/contract/). They are data
-# files, not source: keep them byte-identical to the emitter's output so a
-# sync is a clean copy (and the two repos' hashes can be compared). The
-# generated/ TypeScript projection IS formatted — the generator runs oxfmt on
-# it. The directory's README.md stays checked.
-src/wikis/extensions/libresciencetools/contract/field-contract.json
-# Dataset contract (same pinning rule as the field contract).
-src/wikis/extensions/libresciencetools/contract/dataset-*.json
-src/wikis/extensions/libresciencetools/contract/validation-report.schema.json
+# The dataset contract test fixture is copied verbatim from the wiki emitter
+# (ronzz-wikibase extensions/LibreScienceTools/contract/); its JSON stays
+# unformatted so a refresh is a clean copy.
+tests/fixtures/dataset-contract/
