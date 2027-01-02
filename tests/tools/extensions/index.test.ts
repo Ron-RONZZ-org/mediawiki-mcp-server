@@ -111,6 +111,7 @@ describe('extensionPacks', () => {
 			'dataset-upsert',
 			'dataset-query',
 			'dataset-status',
+			'dataset-contract',
 		]);
 	});
 

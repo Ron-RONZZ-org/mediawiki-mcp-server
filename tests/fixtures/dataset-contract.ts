@@ -24,3 +24,30 @@ export const TEST_DATASET_EXAMPLE = readJson('dataset-manifest.example.json') as
 	string,
 	unknown
 >;
+
+export interface DatasetConformanceCase {
+	name: string;
+	description?: string;
+	patch?: { op: 'add' | 'remove' | 'replace'; path: string; value?: unknown }[];
+	schema: 'valid' | 'invalid';
+	wiki_validate: 'ok' | 'errors';
+	wiki_apply: 'ok' | 'errors';
+	client_apply: 'ok' | 'errors';
+	wiki_errors: string[];
+	client_errors: string[];
+}
+
+export interface DatasetConformanceCorpus {
+	corpus_version: number;
+	manifest_version: string;
+	base: string;
+	cases: DatasetConformanceCase[];
+}
+
+// Pinned copy of ronzz-wikibase extension/LibreScienceTools/contract/dataset-conformance.json
+// (refreshed together with the other dataset contract fixtures; the weekly
+// live-contract check compares it with the upstream copy and runs it against
+// the live manifest schema).
+export const TEST_DATASET_CONFORMANCE = readJson(
+	'dataset-conformance.json',
+) as DatasetConformanceCorpus;

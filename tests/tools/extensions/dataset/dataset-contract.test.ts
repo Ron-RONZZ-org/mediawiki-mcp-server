@@ -11,7 +11,12 @@ import {
 } from '../../../../src/wikis/extensions/libresciencetools/datasetContract.ts';
 import { createMockMwn } from '../../../helpers/mock-mwn.ts';
 import { fakeContext } from '../../../helpers/fakeContext.ts';
-import { TEST_DATASET_CONTRACT, TEST_DATASET_EXAMPLE } from '../../../fixtures/dataset-contract.ts';
+import {
+	TEST_DATASET_CONFORMANCE,
+	TEST_DATASET_CONTRACT,
+	TEST_DATASET_EXAMPLE,
+	type DatasetConformanceCase,
+} from '../../../fixtures/dataset-contract.ts';
 
 // The cross-language half of the dataset contract: the schema fixture and the
 // golden example must validate in Ajv 2020, and the live contract client must
@@ -82,6 +87,105 @@ describe('dataset contract fixture', () => {
 	it('pins the same manifest version as the store map', () => {
 		const store = json('dataset-store-fields.json') as { manifest_version: string };
 		expect(store.manifest_version).toBe(TEST_DATASET_CONTRACT.manifest_version);
+	});
+});
+
+// RFC 6902 add/remove/replace subset used by the conformance corpus
+// (mirrored in ronzz-wikibase tests/Unit/DatasetConformanceTest.php and in
+// scripts/check-live-dataset-contract.mjs).
+function applyPatch(
+	document: Record<string, unknown>,
+	operations: DatasetConformanceCase['patch'],
+): Record<string, unknown> {
+	const doc = JSON.parse(JSON.stringify(document)) as Record<string, unknown>;
+	for (const operation of operations ?? []) {
+		if (!operation.path.startsWith('/')) {
+			throw new Error(`invalid JSON pointer: ${operation.path}`);
+		}
+		const segments = operation.path
+			.slice(1)
+			.split('/')
+			.map((segment) => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
+		const last = segments.pop();
+		if (last === undefined) {
+			throw new Error(`empty JSON pointer: ${operation.path}`);
+		}
+		let node: unknown = doc;
+		for (const segment of segments) {
+			if (Array.isArray(node)) {
+				node = node[Number(segment)];
+			} else if (typeof node === 'object' && node !== null) {
+				node = (node as Record<string, unknown>)[segment];
+			} else {
+				throw new Error(`patch path traverses a non-container: ${operation.path}`);
+			}
+		}
+		if (Array.isArray(node)) {
+			if (last === '-') {
+				node.push(operation.value);
+				continue;
+			}
+			const index = Number(last);
+			if (operation.op === 'remove') {
+				node.splice(index, 1);
+			} else if (operation.op === 'add') {
+				node.splice(index, 0, operation.value);
+			} else {
+				node[index] = operation.value;
+			}
+		} else if (typeof node === 'object' && node !== null) {
+			const record = node as Record<string, unknown>;
+			if (operation.op === 'remove') {
+				delete record[last];
+			} else {
+				record[last] = operation.value;
+			}
+		} else {
+			throw new Error(`patch path traverses a non-container: ${operation.path}`);
+		}
+	}
+	return doc;
+}
+
+describe('dataset conformance corpus', () => {
+	const validateManifest = validator('dataset-manifest.schema.json');
+
+	it('is well formed and pinned to the contract version', () => {
+		expect(TEST_DATASET_CONFORMANCE.corpus_version).toBe(1);
+		expect(TEST_DATASET_CONFORMANCE.manifest_version).toBe(TEST_DATASET_CONTRACT.manifest_version);
+		expect(TEST_DATASET_CONFORMANCE.base).toBe('dataset-manifest.example.json');
+		expect(TEST_DATASET_CONFORMANCE.cases.length).toBeGreaterThan(0);
+		const names = TEST_DATASET_CONFORMANCE.cases.map((c) => c.name);
+		expect(new Set(names).size).toBe(names.length);
+	});
+
+	it('matches the schema and client apply pre-check outcomes for every case', () => {
+		clearDatasetContractCacheForTests();
+		const entry = seedDatasetContractForTests('test-wiki', fixtureCopy());
+		for (const testCase of TEST_DATASET_CONFORMANCE.cases) {
+			const manifest = applyPatch(TEST_DATASET_EXAMPLE, testCase.patch);
+			const schemaValid = validateManifest(manifest);
+			expect(schemaValid, `${testCase.name}: ${JSON.stringify(validateManifest.errors)}`).toBe(
+				testCase.schema === 'valid',
+			);
+			expect(entry.validateManifest(manifest) === undefined).toBe(testCase.schema === 'valid');
+
+			const missingApply = entry.requiredForApply.filter(
+				(path) => !entry.requiredFieldOk(manifest, path),
+			);
+			const clientApply = testCase.schema === 'valid' && missingApply.length === 0;
+			expect(clientApply, `${testCase.name}: missing apply fields ${missingApply.join(', ')}`).toBe(
+				testCase.client_apply === 'ok',
+			);
+
+			const errorText = [
+				JSON.stringify(validateManifest.errors ?? []),
+				...missingApply.map((path) => `missing apply field ${path}`),
+			].join('\n');
+			for (const token of testCase.client_errors) {
+				expect(errorText, `${testCase.name}: no client error mentions "${token}"`).toContain(token);
+			}
+		}
 	});
 });
 
@@ -175,6 +279,19 @@ describe('dataset contract resolution', () => {
 			(path) => !entry.requiredFieldOk(manifest, path),
 		);
 		expect(missingApply).toEqual([]);
+		// An absent optional array is vacuously satisfied too (never demands the array).
+		const omitted = JSON.parse(JSON.stringify(TEST_DATASET_EXAMPLE)) as {
+			tables: { footnotes?: unknown[]; observations: { footnote_keys: string[] }[] }[];
+		};
+		delete omitted.tables[0]!.footnotes;
+		for (const obs of omitted.tables[0]!.observations) {
+			obs.footnote_keys = [];
+		}
+		expect(
+			entry.requiredForApply.filter(
+				(path) => !entry.requiredFieldOk(omitted as unknown as Record<string, unknown>, path),
+			),
+		).toEqual([]);
 		// A missing item-scoped leaf on an existing item still fails.
 		const broken = JSON.parse(JSON.stringify(TEST_DATASET_EXAMPLE)) as {
 			tables: { pdf_sha1?: string }[];

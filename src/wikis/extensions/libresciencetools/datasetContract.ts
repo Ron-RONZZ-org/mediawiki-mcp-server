@@ -69,17 +69,23 @@ function pathSatisfied(node: unknown, parts: readonly string[]): boolean {
 	}
 	const isArray = part.endsWith('[]');
 	const key = isArray ? part.slice(0, -2) : part;
-	if (!(key in node)) {
-		return false;
-	}
-	const value = node[key];
 	const rest = parts.slice(1);
 	if (isArray) {
+		// An absent optional array is vacuously satisfied; required arrays are
+		// governed by the manifest schema's own required / minItems rules.
+		if (!(key in node)) {
+			return true;
+		}
+		const value = node[key];
 		if (!Array.isArray(value)) {
 			return false;
 		}
 		return value.every((item) => pathSatisfied(item, rest));
 	}
+	if (!(key in node)) {
+		return false;
+	}
+	const value = node[key];
 	if (rest.length === 0) {
 		return value !== undefined && value !== null && value !== '';
 	}

@@ -66,14 +66,20 @@ wiki-generated fields), emitted by the ronzz-wikibase LibreScienceTools
 extension (`maintenance/emitDatasetContract.php`).
 
 - `tests/fixtures/dataset-contract/` is the test-only golden fixture (the
-  manifest/envelope/validation-report schemas, store field map and example
-  manifest); `dataset-contract.test.ts` validates it and exercises the live
-  loader.
+  manifest/envelope/validation-report schemas, store field map, example
+  manifest and the `dataset-conformance.json` conformance corpus);
+  `dataset-contract.test.ts` validates it, runs every conformance case through
+  Ajv and the client apply pre-check, and exercises the live loader.
 - `scripts/check-live-dataset-contract.mjs` (`npm run check:live-dataset-contract`)
-  compiles the live manifest/envelope/report schemas with Ajv 2020 and checks
-  the store-field map; the weekly `Live contracts` workflow runs it next to
-  `check:live-contract`.
+  compiles the live manifest/envelope/report schemas with Ajv 2020, checks the
+  store-field map, runs the pinned conformance corpus against the **live**
+  manifest schema, and compares every pinned fixture with the upstream file in
+  `ronzz-wikibase` (raw GitHub `main`; `WIKIBASE_RAW_BASE` overrides, `SKIP_UPSTREAM=1`
+  skips); the weekly `Live contracts` workflow runs it next to
+  `check:live-contract`. A fixture drift or a live outcome that disagrees with
+  the corpus fails the check.
 
 The test fixture is refreshed only when a test needs the new shape: copy the
-emitted files from `<ronzz-wikibase>/extensions/LibreScienceTools/contract/`
-into `tests/fixtures/dataset-contract/`.
+emitted files and the corpus from
+`<ronzz-wikibase>/extensions/LibreScienceTools/contract/` into
+`tests/fixtures/dataset-contract/`.
