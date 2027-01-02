@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- Local pre-push hook (`lefthook.yml`) no longer runs the full vitest suite (typecheck only); the suite is the PR CI gate.
 - `dataset-upsert` apply pre-check no longer rejects a manifest that **omits** an optional item-scoped array: a required leaf inside an absent optional array (e.g. `tables[].footnotes[].footnote_key` when `footnotes` is omitted) is now vacuously satisfied, matching the wiki validator and the manifest schema. Previously only an empty array passed, so a manifest the wiki accepts failed with "apply requires fields that are missing".
 
 ### Changed

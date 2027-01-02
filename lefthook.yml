@@ -9,14 +9,14 @@ pre-commit:
     - name: oxlint
       run: npx oxlint
 
+# The full vitest suite runs on PR CI (ci.yml preflight), not in the local
+# pre-push hook: on a 1.5-CPU container the whole suite is too slow for a hook
+# and kept tempting a --no-verify push. typecheck stays here for fast feedback.
 pre-push:
   parallel: true
   jobs:
     - name: typecheck
       run: npm run typecheck
-
-    - name: vitest
-      run: npm test
 
 post-merge:
   jobs:
